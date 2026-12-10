@@ -31,7 +31,11 @@ import { setupLinks, syncFull, inspectEnvironment } from './capabilities.mjs'
 
 const WORKSPACE = process.env.SHAREDEV_WORKSPACE_ROOT || process.cwd()
 const STORE = process.env.SHAREDEV_STORE_ROOT || path.join(os.homedir(), '.dsh', 'sharedev-store')
-const SPEC_DIR = process.env.SHAREDEV_SPEC_DIR || '.dsh'
+// '.codex', not the DSH plugin's '.dsh': requiredLinks/syncKit take this as the tenant
+// spec dir, agentFor() maps it to `sharedev spec init --agent codex`, and the store keeps a
+// per-agent region (kit/.codex) that never collides with the DSH side's kit/.dsh. The docs in
+// assets/ say `.codex` for the same reason — code and skills must agree.
+const SPEC_DIR = process.env.SHAREDEV_SPEC_DIR || '.codex'
 
 /**
  * Subcommands that change server-side or system state. Anything else is passed through as a

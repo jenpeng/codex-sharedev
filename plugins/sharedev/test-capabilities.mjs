@@ -28,7 +28,7 @@ mkdirSync(path.join(TENANT, '.sharedev'), { recursive: true })
 mkdirSync(path.join(WS, 'x'), { recursive: true })
 
 const profiles = [{ name: 'fktestX', rootPath: TENANT, key: 'fktestX', enterpriseEA: 'fktestX', domain: 'https://www.fxiaoke.com' }]
-const SPEC = '.dsh'
+const SPEC = '.codex'
 
 /** A stand-in for syncKit: writes kit skills, and — like the real one — replaces the whole dir. */
 function fakeSync(populate) {

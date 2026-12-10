@@ -2,7 +2,7 @@
   "name": "dsh-sharedev",
   "version": "1.1.0",
   "commit": "90e6fc7",
-  "copiedAt": "2026-12-10T11:17:06.780Z",
+  "copiedAt": "2026-12-10T13:58:49.405Z",
   "skipped": [
     "browser-channel.js",
     "skills.js"

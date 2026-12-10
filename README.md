@@ -78,3 +78,31 @@
 `findAssetRoot` 只认 `插件目录/assets`（env `SHAREDEV_ASSET_ROOT` 仍可覆盖）。
 对应地，原先那条 `found === null || existsSync(found)` 的断言永远不会失败——null 探测
 正是它该拦的 bug 却照样放行——已改为要求解析到含 `sharedev-init` 的真实目录。
+
+## 技能文本的宿主适配（codexify）
+
+`assets/` 里的技能文本来自 DSH 插件，说的是 DSH 的目录。`sync-lib.mjs` 在复制后按规则改写
+（可重放：下次 sync 自动重做，不会被"公共库覆盖"问题吞掉）：
+
+| 原文 | 改为 | 理由 |
+|---|---|---|
+| `` `$DSH_SHAREDEV_WORKSPACE_ROOT` `` ×4 | `` `$SHAREDEV_WORKSPACE_ROOT` `` | Codex 侧没有 DSH 环境变量 |
+| `` `$DSH_SPEC_DIR`（本插件下为 `.dsh`）`` ×4 | `…（本插件下为 `.codex`）` | 宿主规格目录 |
+| `…/kit/.dsh/skills` ×4 | `…/kit/.codex/skills` | store 内按 agent 分区 |
+| init 的"当前宿主是 DSH 时直接用 `deepseek`…"段 | 改为 `codex` / `~/.codex` 表述 | 该段教的是当前宿主怎么装 |
+| init 的 `<spec-dir>=.dsh` 段 | `<spec-dir>=.codex` | 同上 |
+
+配套把代码默认值一起改了（否则文档说 `.codex`、代码建 `.dsh` 的链）：
+`server.mjs` 的 `SPEC_DIR`、`capabilities.mjs` 三处 `specDir` 默认、测试里的 `SPEC` — 共 5 处 → `.codex`。
+store 因此使用 `kit/.codex` 区域，与 DSH 侧 `kit/.dsh` 互不干扰。
+
+**故意没改的 `.dsh`**（改了会让文档对不上代码）：
+
+- `<workspaceRoot>/.dsh/sharedev/profiles.json`（6 处）—— 多租户注册表的物理路径，
+  `lib/profiles.js:21` 的 `REGISTRY_DIR` 常量与宿主无关，Codex server 读的就是它
+- `~/.dsh/sharedev-store` —— 公共库根，与 DSH 安装共用同一份 kit
+- `sharedev-auto` 的平台矩阵行与 `preflight.py` 的 `SPEC_DIRS` 集合、init 表格里的
+  `| deepseek | DSH | .dsh |` 行 —— 它们是跨宿主枚举，本来就该包含 `.dsh`
+
+每条规则都断言命中数（`min`），0 命中即报错退出——前两次回归都是"静默没生效"，
+所以这次让脚本自己拒绝悄悄失败。

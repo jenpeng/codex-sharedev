@@ -83,7 +83,7 @@ description: APL 开发环境自动化准备和项目初始化技能。企业 EA
 
 spec 目录是 `<enterpriseRoot>/<spec-dir>/`，其下为 `skills/` 与 `specs/`；Step 8 的项目级安装目标一律是 `<workspaceRoot>/<spec-dir>/skills/`，全局是 `~/<spec-dir>/skills/`。
 
-`TARGET_PLATFORM` 只能取上表已启用的值，不要发明新值。当前宿主是 DSH 时直接用 `deepseek`：它的 `skillsDir` 本就是 `.dsh`，项目级安装即落到 `<workspaceRoot>/.dsh/skills/`，DSH 按项目级发现根（`<projectRoot>/.dsh/skills`，最高优先级）直接发现，**不需要再额外复制一份**。
+`TARGET_PLATFORM` 只能取上表已启用的值，不要发明新值。本插件（Codex CLI 宿主）用 `codex`：它的 `skillsDir` 本就是 `.codex`，项目级安装即落到 `<workspaceRoot>/.codex/skills/`，Codex 按项目级 `.codex/skills/` 发现技能，**不需要再额外复制一份**。
 
 ## 推荐默认值
 
@@ -345,7 +345,7 @@ rsync -a <enterpriseRoot>/<spec-dir>/skills/ ~/<spec-dir>/skills/
 
 验证：来源目录 `<enterpriseRoot>/<spec-dir>/skills/` 与安装目标 `<workspaceRoot>/<spec-dir>/skills/` 同时存在，且目标内含技能、每个技能目录包含 `SKILL.md`。
 
-`<spec-dir>=.dsh` 且 `<enterpriseRoot>` 与 `<workspaceRoot>` 不同层时（例如工程目录建在工作区里），这份安装副本就是 DSH 在当前工作区的可发现入口；DSH 的用户级根另有 `~/.dsh/skills` 与 `~/.agents/skills`。
+`<spec-dir>=.codex` 且 `<enterpriseRoot>` 与 `<workspaceRoot>` 不同层时（例如工程目录建在工作区里），这份安装副本就是 Codex 在当前工作区的可发现入口；Codex 的用户级目录为 `~/.codex`。
 
 ### Step 8.5: 已安装技能兼容修复（条件触发）
 

@@ -58,7 +58,7 @@ export function findAssetRoot(fromDir) {
  * `linkPath` reports `identical`/`error` instead, and only `force` replaces with a trash backup.
  * @param {{workspaceRoot:string, storeRoot:string, specDir?:string, profiles:object[], force?:boolean}} input
  */
-export function setupLinks({ workspaceRoot, storeRoot, specDir = '.dsh', profiles, force = false }) {
+export function setupLinks({ workspaceRoot, storeRoot, specDir = '.codex', profiles, force = false }) {
   const paths = storePaths(storeRoot)
   ensureStore(storeRoot)
   const made = []
@@ -88,7 +88,7 @@ export function setupLinks({ workspaceRoot, storeRoot, specDir = '.dsh', profile
  * @param {{workspaceRoot:string, storeRoot:string, specDir?:string, profiles:object[], assetRoot?:string|null, timeoutMs?:number, signal?:AbortSignal}} input
  */
 export async function syncFull(input) {
-  const specDir = input.specDir || '.dsh'
+  const specDir = input.specDir || '.codex'
   const paths = storePaths(input.storeRoot)
   ensureStore(input.storeRoot)
 
@@ -149,7 +149,7 @@ export async function syncFull(input) {
  * Health of the built environment: does the store exist, is the aggregate present, and does each
  * profile's link resolve to it? Read-only; this is what `sharedev_status` should be able to say.
  */
-export function inspectEnvironment({ workspaceRoot, storeRoot, specDir = '.dsh', profiles }) {
+export function inspectEnvironment({ workspaceRoot, storeRoot, specDir = '.codex', profiles }) {
   const paths = storePaths(storeRoot)
   const aggregate = paths.kitSkillsAggregated(specDir)
   const out = {

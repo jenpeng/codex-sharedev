@@ -8,9 +8,9 @@ description: 把 ShareDev 配置包（tenant-config 对象字段规则布局 + a
 >
 > **路径变量的插件解析（覆盖下文「技能模板版本自检」与「本地资料库强制拉取」）：**
 > - `<enterpriseRoot>`：活动租户工程目录，即环境变量 `$DSH_ENTERPRISE_ROOT`（所有 CLI 命令在此执行）。
-> - `<workspaceRoot>`：工作区根目录，即 `$DSH_SHAREDEV_WORKSPACE_ROOT`（含 `.dsh/sharedev/profiles.json` 多租户注册表）。
-> - `<spec-dir>`：`$DSH_SPEC_DIR`（本插件下为 `.dsh`）。
-> - `<enterpriseRoot>/<spec-dir>/skills` 与 `<spec-dir>/skills`：**均是指向公共库的软链**（`~/.dsh/sharedev-store/kit/.dsh/skills`），是单源共享，**禁止 rsync 覆盖或删除重建**。
+> - `<workspaceRoot>`：工作区根目录，即 `$SHAREDEV_WORKSPACE_ROOT`（含 `.dsh/sharedev/profiles.json` 多租户注册表）。
+> - `<spec-dir>`：`$SHAREDEV_SPEC_DIR`（本插件下为 `.codex`）。
+> - `<enterpriseRoot>/<spec-dir>/skills` 与 `<spec-dir>/skills`：**均是指向公共库的软链**（`~/.dsh/sharedev-store/kit/.codex/skills`），是单源共享，**禁止 rsync 覆盖或删除重建**。
 >
 > **资料库更新以插件为准（替换原文的 spec update / rsync --delete / dev-metadata download 一整段）：**
 > - 技能/specs 更新：刷新公共库即可全体生效 —— 调 `sharedev_store.sync {targets:["kit"]}`；**不要** 用 `rsync -av --delete` 把软链换成实体拷贝（会破坏单源并导致 `/sd sync` 刷新失效）。

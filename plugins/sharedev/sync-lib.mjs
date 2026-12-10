@@ -74,3 +74,55 @@ if (existsSync(assetSource)) {
 } else {
   console.warn(`⚠ 未找到 ${assetSource}：插件将没有自有技能 assets`)
 }
+
+// ── codexify: spec-dir semantics rewrite applied to every copied asset ─────────
+// The bundle's assets speak DSH. The replacements below are the SPEC-DIR facts only.
+// Deliberately NOT touched, because they are host-agnostic physical truths that the
+// copied lib/ still implements:
+//   `.dsh/sharedev/profiles.json`  — the multi-tenant registry (profiles.js REGISTRY_DIR)
+//   `~/.dsh/sharedev-store`        — the store root, shared with the DSH installation
+//   the platform matrix rows and preflight's SPEC_DIRS set — they ENUMERATE every host
+// Each rule asserts its hit count: a silent 0-match would ship DSH text to Codex users,
+// which is exactly how the last two regressions in this port happened.
+const ASSET_RULES = [
+  { all: true, old: '`$DSH_SHAREDEV_WORKSPACE_ROOT`', nw: '`$SHAREDEV_WORKSPACE_ROOT`', min: 1 },
+  { all: true, old: '`$DSH_SPEC_DIR`（本插件下为 `.dsh`）', nw: '`$SHAREDEV_SPEC_DIR`（本插件下为 `.codex`）', min: 1 },
+  { all: true, old: '/kit/.dsh/skills', nw: '/kit/.codex/skills', min: 1 },
+  { file: 'sharedev-init/SKILL.md', old: '当前宿主是 DSH 时直接用 `deepseek`：它的 `skillsDir` 本就是 `.dsh`，项目级安装即落到 `<workspaceRoot>/.dsh/skills/`，DSH 按项目级发现根（`<projectRoot>/.dsh/skills`，最高优先级）直接发现，**不需要再额外复制一份**。',
+    nw: '本插件（Codex CLI 宿主）用 `codex`：它的 `skillsDir` 本就是 `.codex`，项目级安装即落到 `<workspaceRoot>/.codex/skills/`，Codex 按项目级 `.codex/skills/` 发现技能，**不需要再额外复制一份**。', min: 1 },
+  { file: 'sharedev-init/SKILL.md', old: '`<spec-dir>=.dsh` 且 `<enterpriseRoot>` 与 `<workspaceRoot>` 不同层时（例如工程目录建在工作区里），这份安装副本就是 DSH 在当前工作区的可发现入口；DSH 的用户级根另有 `~/.dsh/skills` 与 `~/.agents/skills`。',
+    nw: '`<spec-dir>=.codex` 且 `<enterpriseRoot>` 与 `<workspaceRoot>` 不同层时（例如工程目录建在工作区里），这份安装副本就是 Codex 在当前工作区的可发现入口；Codex 的用户级目录为 `~/.codex`。', min: 1 },
+]
+// Which "all" files the rules must have touched at least once, summed across files.
+const totals = {}
+for (const file of walkFiles(assetTarget)) {
+  let text = readFileSync(file, 'utf8')
+  let changed = false
+  for (const rule of ASSET_RULES) {
+    if (rule.file && !file.endsWith(rule.file)) continue
+    const hits = text.split(rule.old).length - 1
+    if (!hits) continue
+    text = text.split(rule.old).join(rule.nw)
+    changed = true
+    totals[rule.old.slice(0, 24)] = (totals[rule.old.slice(0, 24)] || 0) + hits
+  }
+  if (changed) writeFileSync(file, text)
+}
+for (const rule of ASSET_RULES.filter((r) => !r.file)) {
+  const got = totals[rule.old.slice(0, 24)] || 0
+  if (got < rule.min) { console.error(`⚠ 规则未命中（应 ≥${rule.min}，实得 ${got}）：${rule.old.slice(0, 48)}… kit 文本可能已变，请核对后更新规则`); process.exitCode = 1 }
+}
+for (const rule of ASSET_RULES.filter((r) => r.file)) {
+  if (!totals[rule.old.slice(0, 24)]) { console.error(`⚠ 定点规则未命中：${rule.file} — ${rule.old.slice(0, 40)}…`); process.exitCode = 1 }
+}
+console.log(`  codexify: ${Object.entries(totals).map(([k, v]) => `${v}×${k.split('\n')[0].slice(0, 20)}`).join('; ')}`)
+
+function walkFiles(dir) {
+  const out = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const fp = path.join(dir, entry.name)
+    if (entry.isDirectory()) out.push(...walkFiles(fp))
+    else if (entry.name.endsWith('.md') || entry.name.endsWith('.py')) out.push(fp)
+  }
+  return out
+}
