@@ -4,7 +4,8 @@
 能力来自 [jenpeng/dsh-sharedev](https://github.com/jenpeng/dsh-sharedev)（DeepSeek Harness 版插件），
 本仓库复用其 `lib/` 模块，不重写业务逻辑。
 
-## 安装
+## 安装### 方式 A：git 源（推荐）
+
 
     codex plugin marketplace add jenpeng/codex-sharedev
 
@@ -23,6 +24,21 @@
 装完在租户目录执行一次，把 82 个技能落到 `.codex/skills/`（kit 原生支持 codex）：
 
     cd <租户目录> && sharedev init --agent codex
+
+## 发布包（zip）
+
+Codex 的 `marketplace add` 只接受 git 源或本地路径，zip 需先解压：
+
+```bash
+# 下载 Release 附件（或自行 ./pack.sh 构建）
+unzip codex-sharedev-1.1.0.zip
+cd codex-sharedev
+codex plugin marketplace add "$(pwd)"     # 本地路径即 marketplace 根
+```
+
+`./pack.sh` 从工作树构建 zip 并**对解压出的副本**跑两套测试（18/18 + 协议层）——
+测的是产物本身，不是仓库树，所以绿色的 zip 就是可交付的 zip。当前发布包：
+`codex-sharedev-1.1.0.zip`（474 KB），挂载在仓库 v1.1.0 Release 上。
 
 ## 布局
 
