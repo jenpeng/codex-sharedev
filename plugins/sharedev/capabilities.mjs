@@ -43,8 +43,12 @@ export const OWNED_SKILLS = [
 export function findAssetRoot(fromDir) {
   const candidates = [
     process.env.SHAREDEV_ASSET_ROOT,
-    path.join(fromDir, '..', 'dsh-sharedev', 'assets'),
-    path.join(fromDir, '..', '..', 'dsh-sharedev', 'assets'),
+    // The plugin's OWN assets, filled by sync-lib.mjs from the bundle it was built from.
+    // Probing for a sibling `dsh-sharedev` checkout was wrong twice over: an install from
+    // GitHub has no such neighbour, and after the marketplace restructure the dev tree fell
+    // outside these depths too — the probe returned null and the five plugin-owned skills
+    // (sharedev-init among them) silently never entered the aggregate.
+    path.join(fromDir, 'assets'),
   ].filter(Boolean)
   return candidates.find((dir) => existsSync(dir)) || null
 }

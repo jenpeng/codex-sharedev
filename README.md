@@ -67,3 +67,14 @@
   `~/.codex/config.toml` 的 `[mcp_servers.sharedev]` 里即可绕过。
 
 依赖：Node.js ≥ 20 与 `sharedev` CLI（`npm i -g @share-crm/sharedev-cli`）。无 CLI 时工具会如实报"不可用"。
+
+## 插件自带 assets（修复记录）
+
+第一版 `findAssetRoot` 去探测**同级的 `dsh-sharedev` checkout**，错在两点：从 GitHub
+安装的插件根本没有那个邻居；marketplace 重排后连开发树也超出了候选深度——探测静默返回
+`null`，5 个插件自有技能（`sharedev-init` 与 4 个适配副本）就这样从聚合里消失了。
+
+现在 `sync-lib.mjs` 把 `assets/`（73 个文件）一并打进 `plugins/sharedev/`，
+`findAssetRoot` 只认 `插件目录/assets`（env `SHAREDEV_ASSET_ROOT` 仍可覆盖）。
+对应地，原先那条 `found === null || existsSync(found)` 的断言永远不会失败——null 探测
+正是它该拦的 bug 却照样放行——已改为要求解析到含 `sharedev-init` 的真实目录。

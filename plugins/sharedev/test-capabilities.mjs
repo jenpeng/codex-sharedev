@@ -102,7 +102,9 @@ function fakeSync(populate) {
 // ── 5. asset root discovery reports honestly when absent ──────────────────────
 {
   const found = findAssetRoot(path.resolve('.'))
-  check('assetRoot 探测不抛错', found === null || existsSync(found), String(found))
+  // `found === null || existsSync(found)` could never fail: a null probe — the exact bug
+  // this port is meant to avoid — sailed through it. Demand a real dir holding the owned skills.
+  check('assetRoot 解析到插件自带 assets', Boolean(found) && existsSync(path.join(found, 'sharedev-init')), String(found))
   const report = await syncFull({
     workspaceRoot: WS, storeRoot: STORE, specDir: SPEC, profiles,
     assetRoot: null, syncKitImpl: fakeSync(['sharedev-field']),

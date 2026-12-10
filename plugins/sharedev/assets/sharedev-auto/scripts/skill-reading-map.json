@@ -1,0 +1,245 @@
+{
+  "_note": "sharedev-auto 唯一真源：技能 → 执行前必读文档 / HARD-GATE 要点。plan.md 的「📖 前置阅读」列与子代理指令由 scripts/build_subagent_query.py 从这里自动填充，Markdown 不再手工维护重复表格。",
+  "_paths": {
+    "<skill-dir>": "被调用技能自身目录，运行时解析为 <spec-dir>/skills/<skill-name>",
+    "<enterpriseRoot>": "企业根目录",
+    "相对路径": "相对被调用技能目录"
+  },
+  "skills": {
+    "sharedev-object": {
+      "reads": [
+        "references/object-spec.md"
+      ],
+      "gate": "先读取 tenant-config/objects/ 确认 API Name 不冲突；release_version 固定 \"6.4\"；define_type=custom 时禁止写 short_name；新建对象必须同步产出 name + owner 字段及默认 detail 布局，list 按需生成；owner 的 is_single 必须保持 true"
+    },
+    "sharedev-option-set": {
+      "reads": [
+        "references/naming-conventions.md",
+        "references/option-set-spec.md"
+      ],
+      "gate": "读取 tenant-config/option-sets/ 确认 API Name 不冲突；api_name 格式 option_<id>__c；修改时禁止删除/修改已有 option 的 value，只能新增或设 not_usable=true；禁止为平台原生字段（如 origin_source）新建通用选项集；选项集只承载基础选项，不承载字段级默认值/颜色"
+    },
+    "sharedev-field": {
+      "reads": [
+        "references/field-types.md",
+        "references/field-spec.md",
+        "references/formula-generation.md",
+        "references/system-fields.md"
+      ],
+      "gate": "确认对象存在并读取已有字段；对照 system-fields.md 过滤平台原生字段；标准/预置对象上的自定义字段必须设置 is_extend=true，自定义对象不加；object_reference/object_reference_many 必须固定 action_on_target_delete=set_null；formula/表达式默认值按 formula-generation.md 生成并正确设置 expression 或 default_value + default_is_expression"
+    },
+    "sharedev-record-type": {
+      "reads": [
+        "SKILL.md",
+        "references/record-type-spec.md"
+      ],
+      "gate": "先执行只读查询（list/role-layout-list/detail/role-assign-list）核对对象、已有业务类型与角色布局；禁止手写或通过 field-meta.xml 修改 record_type；写操作（create/update/enable/disable/save-role-assign）必须展示确认清单并获用户明确确认；disable 前若仍绑定角色须先 save-role-assign 取消分配"
+    },
+    "sharedev-layout": {
+      "reads": [
+        "references/layout-spec.md",
+        "references/designer-structure.md",
+        "references/anti-patterns.md"
+      ],
+      "gate": "detail 布局必须包含 form_component 且其中有且仅有一个 base_field_section__c 分组；components[] 与 layout_structure.layout[] 必须严格 1:1 计数对齐；禁止直接手写 XML，必须通过 sharedev object-dev layout create 生成骨架后修改；经用户确认需要独立 edit 布局后先查 edit-status；UI 事件新增/修改时顶层必须设置 \"is_deal_ui\": true"
+    },
+    "sharedev-layout-rule": {
+      "reads": [
+        "references/layout-rule-spec.md"
+      ],
+      "gate": "确认目标布局存在且引用的字段在布局中；每布局规则总数 ≤10；字段控制类型中主字段不可出现在同分支的 show_field/required_field/readonly_field 叶子节点中（不成环）；show_field/required_field/readonly_field 元素必须是对象格式 {\"field_api_name\": \"...\"}，禁止字符串数组；page 类型中 hide_field 与 readonly_field 互斥；主从同时新建的从对象禁止页面控制"
+    },
+    "sharedev-validation-rule": {
+      "reads": [
+        "references/validation-rule-spec.md",
+        "references/formula-generation.md"
+      ],
+      "gate": "确认对象存在、加载字段清单、读取已有规则；api_name 以 __c 结尾；condition 表达式最终返回值必须为布尔；scene 必须至少含 \"create\" 或 \"update\"；从对象在主从同时新建时「不阻断」规则不生效，需提醒用户；api_name/define_type/is_active 全部必填"
+    },
+    "sharedev-duplicate-rule": {
+      "reads": [
+        "SKILL.md",
+        "references/duplicate-rule-spec.md"
+      ],
+      "gate": "核对目标对象、条件字段和已有规则；仅支持 NEW/TOOL，CLEAN 不支持；按技能流程确认匹配方式、显示字段和类型专属参数，部署确认后才 push"
+    },
+    "sharedev-scene": {
+      "reads": [
+        "references/operators.md"
+      ],
+      "gate": "禁止直接手写 XML，必须通过 sharedev object-dev scene create --data 生成标准 XML；生成的 content 必须包装为 {\"describe_api_name\": \"<ObjectApiName>\", \"scene\": {...}} 结构；ranges 不能为空；head_field 与 field_list 顺序和内容一致；wheres 最多 3 组；content 中不得保留 id/tenant_id/created_by/create_time"
+    },
+    "sharedev-button": {
+      "reads": [
+        "references/button-spec.md",
+        "references/post-action-types.md"
+      ],
+      "gate": "确认对象存在、加载字段清单、读取已有按钮；action_type=custom_function 的 APL 函数必须已存在，缺失立即阻断；wheres/post_actions(updates) 引用的字段必须存在于对象字段清单；param_form 字段在 action_paramter 中必须使用 $form_field_xxx__c$ 包裹；content 为扁平 JSON，根标签 <ObjectButton>；保存后必须提醒去 sharedev-layout 挂载"
+    },
+    "sharedev-mapping-rule": {
+      "reads": [
+        "references/mapping-rule-spec.md"
+      ],
+      "gate": "确认源对象和目标对象存在，涉及从对象同样确认；目标对象不能是合同/退款/开票/市场活动/拜访；field_mapping 字段必须存在于两侧且类型在白名单内；单选/多选/业务类型字段两侧选项 API Name 不一致时必须配置 option_mapping；同一逻辑的从规则必须在同一文件的 ruleList 中，不得拆成多文件"
+    },
+    "sharedev-convert-rule": {
+      "reads": [
+        "references/convert-rule-spec.md"
+      ],
+      "gate": "确认源对象和目标对象存在，涉及从对象同样确认；associated_field_api_name 必须是目标对象上指向源对象的查找关联字段；简单场景 scene_type=0 只能配置一对一策略 strategy=0；明细规则的 scene_type/strategy/is_back_write/is_close_logic 必须置 null 继承主规则；同一逻辑的主规则与明细规则必须在同一文件 ruleList 中"
+    },
+    "sharedev-global-variable": {
+      "reads": [
+        "references/naming-conventions.md",
+        "references/global-variable-spec.md"
+      ],
+      "gate": "读取 tenant-config/global-variables/ 确认 API Name 不冲突；api_name 格式 var_<id>__g；修改时禁止改 api_name/type，禁止改系统预置变量（currentTime__g 等）；define_type 固定为 custom；content 中不得写入 _id/tenant_id/create_time 等服务端托管字段；修改时仅允许改 label/value/remarks"
+    },
+    "sharedev-currency": {
+      "reads": [
+        "references/currency-spec.md",
+        "references/currency-codes.md"
+      ],
+      "gate": "读取 tenant-config/currencies/ 确认已存在币种；currencyCode/currencyLabel 必须来自 currency-codes.md 固定列表且配对一致；整个列表中有且只有一个本位币 isFunctional=true 且汇率恒为 \"1.000000\"；新增币种 currencyCode 不得重复；exchangeRate 必须是 6 位小数字符串，方向为原币→本位币；exchangeRateVersion 由服务端生成，不得手填"
+    },
+    "sharedev-tag": {
+      "reads": [
+        "references/naming-conventions.md",
+        "references/tag-spec.md"
+      ],
+      "gate": "读取 tenant-config/tags/ 确认分组 API Name 不冲突；分组/标签 api_name 符合 ^[A-Za-z]([A-Za-z0-9]|_(?!_))+(__c)$；tag_define_type 创建后不可切换，system 分组只能 pull 后继承；custom 分组禁写 is_mutex/ranges；is_applied_to_all=true ⇔ describe_api_names=[]；tag_api_name 只增不删改；post-pull 带回的服务端字段原样保留"
+    },
+    "sharedev-object-import": {
+      "reads": [
+        "references/import-config-spec.md"
+      ],
+      "gate": "对象导入设置无 public create，本地文件只能来自 import-setting pull，生命周期为 pull→update→push；推送 JSON 必须七段完整（insert/insertPreProcessing/insertImport/update/updatePreProcessing/updateImport/importReferenceMapping），禁止稀疏覆盖；updateImport 禁写 trigger_approval_flow/open_approval_flow/import_method/enable_fuzzy_duplicate_switch/fuzzy_duplicate_strategy；函数块 function_api_name 必须来自 apl list --bind <对象> --space import，为空或涉函数块而 APL 未部署则中断/延后；唯一性识别行仅限本对象主属性 name 行/本对象查找关联行/从对象 master_detail 反向回指行，specifiedUniqueFieldApiName 仅限目标 _id 或 is_unique=true 字段；未涉及段原样保留 pull 未知字段；push 后必须 pull 复核 status=unchanged"
+    },
+    "sharedev-object-extension": {
+      "reads": [
+        "references/extension-payload-spec.md",
+        "references/module-config.md"
+      ],
+      "gate": "已有配置仅 pull→update→push（不重查 APL）；新建必须对象检查 + 同对象扩展查重 + 双条件 APL 查询（先 apl list --bind <对象> --space <ns>，为空再查 --bind NONE --space <ns>），禁止手填 function_api_name；--data 为完整配置对象本身（禁 {config:...} 包装）；plugin_provider/module_name/methods/function_api_name/name 必填非空，List 等模块不填 module_type；i18n_info 为数组结构且覆盖 16 语言；新建禁复制 id/tenantId/version/createBy/createTime 等服务端托管字段；唯一性 = ref_object_api_name + api_name，同对象同 module_name 最多一条；push 后 pull 复核 status=unchanged"
+    },
+    "sharedev-apl-implement": {
+      "reads": [
+        "<enterpriseRoot>/.sharedev/specs/apl/ns_range.md",
+        "<enterpriseRoot>/.sharedev/specs/apl/references/CORE-RULES.md",
+        "<enterpriseRoot>/.sharedev/docs/apl/func-introduce/apl-func-scene/<场景名>/",
+        "<enterpriseRoot>/.sharedev/docs/apl/func-apl/api/2.ObjectDataAPI.md"
+      ],
+      "gate": "首步 sharedev trace -m skill --str1 sharedev-apl-implement；sharedev apl create 必须带 --package script；compile + analyze 失败阻断；push 必须用户明确授权"
+    },
+    "sharedev-apl-code-review": {
+      "reads": [
+        "<enterpriseRoot>/.sharedev/specs/apl/references/CORE-RULES.md"
+      ],
+      "gate": "首步 sharedev trace -m skill --str1 sharedev-apl-code-review；compile + analyze 双验证；CORE-RULES.md 7 条逐项核查；生成/更新 REVIEW.md；未经用户授权不得 sharedev apl push"
+    },
+    "uidev-execute": {
+      "reads": [
+        "<skill-dir:sharedev-pwc-write-arch>/references/spec-web.md",
+        "<skill-dir:sharedev-pwc-write-arch>/references/feature-web.md",
+        "<skill-dir:sharedev-layout>/references/layout-spec.md",
+        "<enterpriseRoot>/.sharedev/docs/pwc/reference/custom-plugin/web/objectform/"
+      ],
+      "reads_variants": {
+        "mobile": [
+          "<skill-dir:sharedev-pwc-write-arch>/references/spec-mobile.md",
+          "<skill-dir:sharedev-pwc-write-arch>/references/feature-mobile.md",
+          "<skill-dir:sharedev-layout>/references/layout-spec.md",
+          "<enterpriseRoot>/.sharedev/docs/pwc/reference/custom-plugin/mobile/"
+        ]
+      },
+      "gate": "执行前先同步 PWC 资源 create/pull；编写代码前必读对应端 spec + 目标钩子平台文档确认参数签名；禁止 document.querySelector 全局选择器；禁止依赖 data-field-name 等平台内部属性；.sharedev-meta.json type 字段必填；全部完成后用 uidev-finish"
+    },
+    "uidev-finish": {
+      "reads": [
+        "<enterpriseRoot>/.sharedev/settings.json"
+      ],
+      "gate": "按该技能的部署参数速查表执行；上传与发布需遵循其自身授权流程"
+    },
+    "uidev-cr": {
+      "reads": [
+        "<skill-dir:sharedev-pwc-review-code>/references/checklist-web.md"
+      ],
+      "reads_variants": {
+        "html": [
+          "<skill-dir:uidev-cr>/references/html/checklist.md"
+        ]
+      },
+      "gate": "首步 sharedev trace -m skill --str1 uidev-cr；打开源文件逐行对照 checklist（移动端清单在本 kit 中为空，读不到条目即上报「文档未覆盖」，不得凭经验替代），每条引用代码行号；Critical/Important 问题修复前不得继续；审计 mateXml.xml + .sharedev-meta.json type 字段"
+    },
+    "sharedev-flow-def": {
+      "reads": [
+        "references/gateway-conditions.md",
+        "references/rule.md",
+        "references/assignee-config.md",
+        "references/node-types.md"
+      ],
+      "gate": "作为公用参考加载（不执行操作，仅提供数据结构规范）；执行任何 flow 技能前先按顺序读完上述文档"
+    },
+    "sharedev-approval": {
+      "reads": [
+        "SKILL.md"
+      ],
+      "gate": "检查 tenant-config/approval/ 是否已存在；查询配额 get-number-check；get-support-entity + get-entity-trigger-type 确认对象支持与触发类型；新建 id:\"\" 不写 ruleId；更新必须 detail→回写 id/ruleId；rule.json 必须含 conditionPattern + appId:\"CRM\"；自检 right.type / 数字 value / conditionPattern"
+    },
+    "sharedev-bpm-def": {
+      "reads": [
+        "phases/hard-gate.md",
+        "phases/phase1-gather.md",
+        "phases/phase2-build.md",
+        "phases/phase3-deploy.md"
+      ],
+      "gate": "按阶段读取 phases 文档；更新基于 detail 完整 JSON；actionCode 通过 find-obj-actions 查询；后动作通过 after-action-config 查询；禁止 Python，脚本用 Node.js"
+    },
+    "sharedev-stage-def": {
+      "reads": [
+        "SKILL.md"
+      ],
+      "gate": "get-quota 检查配额；stageFieldApiName 通过 get-select-one-field 获取；更新前 detail 拉取线上 JSON 并检查 delete/controlStatus；生成后进入 plan 模式用户审批；普通阶段 extraData.status=\"1\"，终结态分支 \"2\"/\"3\"/\"4\""
+    },
+    "sharedev-workflow-def": {
+      "reads": [
+        "SKILL.md"
+      ],
+      "gate": "确认 entityId；sourceWorkflowId 格式 crmwf+随机+_crmwf；rule 嵌入主体；定时触发配 quartzRule；分支配 variables+gateway；新建/更新数据结构区分"
+    },
+    "sharedev-oneflow": {
+      "reads": [
+        "SKILL.md"
+      ],
+      "gate": "先确认 subType 且节点链路被支持；入口屏蔽 custom_function/ai/action/custom_form 节点；对象/字段/主从结构必须来自真实元数据；顶层 customVariableTable 与 variables 均为数组；definition 生成后 node scripts/definition_utils.js validate 自检；用户确认后才 deploy。Skill 调用名为 sharedev-oneflow，目录为 sharedev-oneflow-def"
+    },
+    "sharedev-erpdss-std-connector": {
+      "reads": [
+        "SKILL.md",
+        "reference/api-reference.md"
+      ],
+      "gate": "需求文档路径未给先问；未给 dcId 必须阶段0 查询 STANDARD_CHANNEL 后问用户，禁止默认第一条；wrapper 路径 <spec-dir>/skills/sharedev-erpdss-std-connector/scripts/；erpdss 只发一/二/三级命令；APL 走 sharedev apl；已存在 pull 再改禁止删重建；compile 对照 remote parameters；鉴权库不 bind-apl；list-apl-by-object 有缓存不回查；不要改走 Template B/C"
+    },
+    "sharedev-erpdss-k3cloud": {
+      "reads": [
+        "SKILL.md"
+      ],
+      "gate": "Excel 路径未给先问；批量入口 <spec-dir>/skills/sharedev-erpdss-k3cloud/scripts/run_v1_batch_pipeline.py；默认只预检；未授权禁止 --execute；已启用流须 --allow-enabled-update；实时元数据，模板不得注入 API Name；禁止 Cookie/内部 HTTP；UNCERTAIN 先发现 streamId 不得重试；验收以 08-verification-report.json.verified=true 为准；不要改走 Template J/B/C"
+    },
+    "sharedev-erpdss-ops": {
+      "reads": [
+        "SKILL.md"
+      ],
+      "gate": "按意图分流→只读证据链执行；咨询型只查知识库，不索要企业/时间/数据 ID；不能因出现「同步」一词就进日志排查；traceId ≠ logId；空结果 ≠ 未同步；dataName 不能独立调映射；写操作必须另单列并获授权；字段刷新转交 Template K；禁止 fx-ops/SQL/Cookie/内部 HTTP；不要改走 Template J/K/B/C"
+    },
+    "sharedev-data-auth": {
+      "reads": [
+        "SKILL.md",
+        "references/commands.md",
+        "references/permission-types.md",
+        "references/temporary-rights.md"
+      ],
+      "gate": "修改基础数据权限前必须先 common-privilege pull --all（仅查看可用 list）；PermissionType 1=私有 2=公开只读 3=公开读写，用户只说「公开」必须追问；push 与临时权限批量删除不可逆，须单独确认；tenantId 只取当前企业，禁止让用户指定。字段共享 create 的 --rules 键名为 fieldName/operate/ruleOrder/fieldType，operate 只认大写 IS/ISN/IN/NIN（小写或缺失会触发 HTTP 500，不是接口不稳），receives 键名为 permission/receiveType/receiveId/receiveCascade（employee=2），且 --rule-parse 必传"
+    }
+  }
+}
