@@ -1,0 +1,6 @@
+{
+  "name": "sharedev",
+  "version": "1.1.0",
+  "description": "ShareDev (纷享销客 CRM) multi-tenant environment: status, profiles, device-flow login, kit sync and preflight.",
+  "keywords": ["sharedev", "fxiaoke", "crm", "multi-tenant", "devops"]
+}

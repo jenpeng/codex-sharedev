@@ -1,0 +1,8 @@
+{
+  "name": "codex-sharedev",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ShareDev MCP adapter for OpenAI Codex CLI",
+  "license": "MIT"
+}

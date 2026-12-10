@@ -1,0 +1,91 @@
+/**
+ * Drives ./server.mjs over real stdio the way Codex would: spawn, initialize, tools/list,
+ * tools/call. No mocks — if the handshake or a tool crashes on import, this is where it shows.
+ *
+ * Run: node test.mjs
+ */
+import { spawn } from 'node:child_process'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const WORKSPACE = process.env.SHAREDEV_WORKSPACE_ROOT || path.join(path.dirname(HERE))
+const child = spawn(process.execPath, [path.join(HERE, 'server.mjs')], {
+  cwd: HERE,
+  env: { ...process.env, SHAREDEV_WORKSPACE_ROOT: WORKSPACE },
+  stdio: ['pipe', 'pipe', 'pipe'],
+})
+
+let stderr = ''
+child.stderr.on('data', (b) => { stderr += b.toString() })
+
+const pending = new Map()
+let buf = ''
+child.stdout.on('data', (chunk) => {
+  buf += chunk.toString()
+  let i
+  while ((i = buf.indexOf('\n')) >= 0) {
+    const line = buf.slice(0, i).trim()
+    buf = buf.slice(i + 1)
+    if (!line) continue
+    let msg
+    try { msg = JSON.parse(line) } catch { continue }
+    const settle = pending.get(msg.id)
+    if (settle) { pending.delete(msg.id); settle(msg) }
+  }
+})
+
+let seq = 0
+const rpc = (method, params, timeoutMs = 120000) => new Promise((resolve, reject) => {
+  const id = ++seq
+  pending.set(id, resolve)
+  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n')
+  setTimeout(() => { if (pending.delete(id)) reject(new Error(`${method} 超时`)) }, timeoutMs)
+})
+
+let failures = 0
+const check = (name, ok, detail) => {
+  console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` — ${String(detail).slice(0, 160)}` : ''}`)
+  if (!ok) failures += 1
+}
+
+try {
+  const init = await rpc('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'probe', version: '0' } })
+  check('initialize 返回 serverInfo', init.result?.serverInfo?.name === 'sharedev', JSON.stringify(init.result?.serverInfo))
+  check('声明 tools 能力', Boolean(init.result?.capabilities?.tools))
+
+  const list = await rpc('tools/list')
+  const names = (list.result?.tools || []).map((t) => t.name)
+  check('tools/list 有 8 个工具', names.length === 8, names.join(','))
+  check('每个工具都有 inputSchema', (list.result.tools || []).every((t) => t.inputSchema?.type === 'object'))
+
+  const status = await rpc('tools/call', { name: 'sharedev_status', arguments: {} }, 180000)
+  const text = status.result?.content?.[0]?.text || ''
+  const parsed = JSON.parse(text)
+  check('sharedev_status 返回 CLI 版本', Boolean(parsed.cli?.installed), parsed.cli && JSON.stringify(parsed.cli))
+  check('sharedev_status 报告是否落后 npm', 'needsUpdate' in (parsed.cli || {}), JSON.stringify(parsed.cli?.needsUpdate))
+  check('sharedev_status 有 store 概览', Boolean(parsed.store), `skills=${parsed.store?.skills?.count}`)
+
+  const profiles = await rpc('tools/call', { name: 'sharedev_profiles', arguments: {} })
+  const pl = JSON.parse(profiles.result.content[0].text)
+  check('sharedev_profiles 可调用', Array.isArray(pl.profiles), `${pl.profiles?.length} 个 / active=${pl.active}`)
+
+  const gated = await rpc('tools/call', { name: 'sharedev_run', arguments: { args: ['pwc', 'deploy', 'x'] } })
+  const gj = JSON.parse(gated.result.content[0].text)
+  check('写操作被闸住（未带 confirm）', gj.ok === false && gj.gated === true, gj.error)
+
+  const unknown = await rpc('tools/call', { name: 'nope', arguments: {} })
+  check('未知工具被拒', unknown.error?.code === -32602, JSON.stringify(unknown.error))
+
+  const bad = await rpc('bogus/method')
+  check('未知方法返回 method not found', bad.error?.code === -32601, JSON.stringify(bad.error))
+} catch (error) {
+  failures += 1
+  console.log(`  FAIL 运行异常 — ${error.message}`)
+  if (stderr) console.log(`  stderr: ${stderr.slice(0, 600)}`)
+} finally {
+  child.stdin.end()
+  child.kill()
+}
+console.log(`\n${failures ? `❌ ${failures} 项失败` : '✅ 全部通过'}`)
+process.exitCode = failures ? 1 : 0

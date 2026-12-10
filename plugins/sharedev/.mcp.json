@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "sharedev": {
+      "command": "node",
+      "args": [
+        "server.mjs"
+      ],
+      "startup_timeout_sec": 20,
+      "tool_timeout_sec": 300
+    }
+  }
+}
