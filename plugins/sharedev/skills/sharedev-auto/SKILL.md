@@ -4,6 +4,12 @@ name: sharedev-auto
 description: 智能编排技能——接收一句话需求或 Word 文档内容，自动分析并调用相关技能链（PWC/APL/Object/Field/Option Set/Record Type/Layout/Scene/Layout Rule/Validation Rule/Mapping Rule/Global Variable/Currency/Tag/Object Import/Object Extension/Button/PaaS App/Custom App/Menu/Main Navigation/Role Management/ERP-DSS 连接器/云星空集成流/ERP Sync Data 咨询排障）完成端到端交付。触发场景：用户提出新功能需求、提供 Word 需求文档、对象配置需求、业务类型配置需求、表单增强需求、布局规则需求、币种汇率配置需求、标签/标签分组配置需求、对象导入配置需求、对象扩展/业务扩展配置需求、主导航配置需求、角色与人员关系配置需求、ERP 接口文档建设连接器、云星空 K3 集成流、ERP Sync Data 使用咨询或同步异常排查、或任何涉及多技能协作的开发任务。
 version: 0.0.1
 ---
+<!-- sharedev:request-user-input -->
+> **ShareDev/Codex 统一确认规则（插件自动注入，优先级高于下文）**
+>
+> 凡是要求用户确认、选择、补充参数、授权完成或继续执行的地方，必须调用宿主原生
+> `request_user_input` 并等待用户回复。不得使用其它平台的问询工具、正文裸提问、
+> 自行采用需要用户确认的值，或用 MCP 工具返回值假装已经弹出卡片。
 > ⚠️ **本技能已由 dsh-sharedev 插件适配（自动生成，勿手改）**
 >
 > 本文件由插件从公共库 `sharedev-auto` 的最新版本派生并转换而来，用于「一个工作区多租户、技能与 specs 以软链单源共享」的插件模型。**当下文或 references 中的规则与本头部冲突时，以本头部为准。**

@@ -470,7 +470,7 @@ Flow Definition 独立于上述 CRM 对象链条，可在任意时间点部署�
 deploy CLI 执行前必须有用户签字环节，两种方式效果等价：
 
 - **方式一（推荐 — flow-skill 内部拦截）**：flow-skill 自身在 deploy 前输出配置摘要并等待确认；各 flow-skill 的 HARD-GATE 已含此要求（如 `sharedev-bpm-def` 的"部署前审核确认"阶段表、`sharedev-stage-def` 的"生成 JSON / deploy 之前用表格汇总已确认项"）。
-- **方式二（兜底 — 编排器拦截）**：flow-skill 未自动询问时，编排器在允许 deploy 前自行执行：① 读 `tenant-config/<flow-type>/<temp-dir>/` 下的 `workflow.json` 与 `rule.json`；② 把名称、入口对象、节点结构、处理人、触发条件、适用范围输出为 markdown 表格；③ 用 `AskUserQuestion` 提供"确认部署"/"需要修改"；④ 确认后放行 deploy；⑤ 选择"需要修改"时询问具体改动并回到 flow-skill 修改流程。
+- **方式二（兜底 — 编排器拦截）**：flow-skill 未自动询问时，编排器在允许 deploy 前自行执行：① 读 `tenant-config/<flow-type>/<temp-dir>/` 下的 `workflow.json` 与 `rule.json`；② 把名称、入口对象、节点结构、处理人、触发条件、适用范围输出为 markdown 表格；③ 用 `request_user_input` 提供"确认部署"/"需要修改"；④ 确认后放行 deploy；⑤ 选择"需要修改"时询问具体改动并回到 flow-skill 修改流程。
 
 ### L5-F 混合链风险声明
 

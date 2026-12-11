@@ -50,7 +50,8 @@
 | `sharedev_sync` | 完整链：kit → version → 技能适配 → 聚合 → 修链接 | 写本地库 |
 | `sharedev_login` | 设备码登录，返回链接（Codex 无侧边栏） | 需浏览器 |
 | `sharedev_run` | 透传 sharedev 子命令 | 写操作需 `confirm:true` |
-| `NotifyUser` | 统一用户询问/决策卡片，替代各平台问询工具 | 等待用户回复 |
+| `request_user_input` | 宿主原生用户确认卡片；技能聚合时会自动把其它平台的问询工具名改写为该工具 | 等待用户回复 |
+| `NotifyUser` | 无原生卡片能力时的兼容兜底，仅记录待确认参数 | 仅兜底 |
 
 ## schema 依据
 

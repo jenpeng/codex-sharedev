@@ -32,6 +32,7 @@ import { cli } from './lib/cli.js'
 import { defaultStoreRoot } from './lib/store.js'
 import { setupLinks, syncFull, inspectEnvironment } from './capabilities.mjs'
 import { openIncognito } from './lib/external-browser.js'
+import { normalizeSkillTree } from './lib/skill-adapt.js'
 
 const WORKSPACE = process.env.SHAREDEV_WORKSPACE_ROOT || ''
 const STORE = process.env.SHAREDEV_STORE_ROOT || defaultStoreRoot()
@@ -41,6 +42,11 @@ const STORE = process.env.SHAREDEV_STORE_ROOT || defaultStoreRoot()
 // assets/ say `.codex` for the same reason — code and skills must agree.
 const SPEC_DIR = process.env.SHAREDEV_SPEC_DIR || '.codex'
 const pendingLogins = new Map()
+const PLUGIN_ROOT = path.dirname(fileURLToPath(import.meta.url))
+
+// Serve already-installed skills with the Codex-native ask tool even before the next sync.
+try { normalizeSkillTree(path.join(PLUGIN_ROOT, 'skills')) } catch { /* read-only cache: sync will retry */ }
+try { normalizeSkillTree(path.join(STORE, 'kit', SPEC_DIR, 'skills')) } catch { /* store not ready */ }
 
 /**
  * Subcommands that change server-side or system state. Anything else is passed through as a
@@ -427,7 +433,7 @@ const TOOL_DEFS = [
   { name: 'sharedev_run', description: '执行 sharedev CLI 子命令。写操作需 confirm:true。', inputSchema: { type: 'object', properties: { args: { type: 'array', items: { type: 'string' } }, confirm: { type: 'boolean' }, cwd: { type: 'string' }, workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, required: ['args'], additionalProperties: false } },
   {
     name: 'NotifyUser',
-    description: '统一用户询问/决策卡片。所有技能中的 AskUserQuestion、ask_user_question、request_user_input 都必须转换为本工具，禁止直接写卡片或正文提问。',
+    description: '兼容兜底工具：仅在宿主没有原生 request_user_input 时记录待确认参数；正常 Codex 会话必须调用原生 request_user_input 弹出等待卡片。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -460,7 +466,7 @@ rl.on('line', async (line) => {
         protocolVersion: params?.protocolVersion || '2024-11-05',
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'sharedev', version: '1.2.0' },
-        instructions: 'ShareDev 多租户环境工具。先看 sharedev_status，再按需要 sync/login。写操作要用户确认。所有用户询问/决策必须调用 NotifyUser。',
+        instructions: 'ShareDev 多租户环境工具。先看 sharedev_status，再按需要 sync/login。写操作要用户确认。所有用户询问/决策必须调用宿主原生 request_user_input；不要用 NotifyUser 代替等待卡片。',
       })
     }
     if (method === 'ping') return reply(id, {})

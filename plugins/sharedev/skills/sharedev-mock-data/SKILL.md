@@ -2,6 +2,12 @@
 name: sharedev-mock-data
 description: 为对象生成并发布 APL 样例数据，默认复用两个通用 Mock 函数（MockDataGenerator 与 MockDataCleaner），靠 base64 JSON 参数区分对象，结果落 mock_data 记录文件，含元数据取证、数据校验、分片与删除回查。当用户要求造样例数据、造测试数据、批量造某对象记录、清理 mock 数据时使用。不用于业务功能开发、对象字段配置或真实业务数据写入。
 ---
+<!-- sharedev:request-user-input -->
+> **ShareDev/Codex 统一确认规则（插件自动注入，优先级高于下文）**
+>
+> 凡是要求用户确认、选择、补充参数、授权完成或继续执行的地方，必须调用宿主原生
+> `request_user_input` 并等待用户回复。不得使用其它平台的问询工具、正文裸提问、
+> 自行采用需要用户确认的值，或用 MCP 工具返回值假装已经弹出卡片。
 > ⚠️ **本技能已由 dsh-sharedev 插件适配（自动生成，勿手改）**
 >
 > 本文件由插件从公共库 `sharedev-mock-data` 的最新版本派生并转换而来，用于「一个工作区多租户、技能与 specs 以软链单源共享」的插件模型。**当下文或 references 中的规则与本头部冲突时，以本头部为准。**

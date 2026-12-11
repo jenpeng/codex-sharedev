@@ -24,7 +24,7 @@ import { ensureStore, storePaths, linkPath, writeKitVersion } from './lib/store.
 import { syncKit } from './lib/cli.js'
 import { requiredLinks } from './lib/audit.js'
 import {
-  refreshAllAdaptedSkills, buildAdaptedSkillsAggregate, reconcileOneSkillsDir,
+  refreshAllAdaptedSkills, buildAdaptedSkillsAggregate, reconcileOneSkillsDir, normalizeSkillTree,
 } from './lib/skill-adapt.js'
 
 /** The five skills the DSH bundle owns, i.e. serves from its own assets instead of the kit. */
@@ -112,11 +112,22 @@ export async function syncFull(input) {
   writeKitVersion(input.storeRoot, { version: synced.version, specDir, files: synced.files })
   report.versionWritten = true
 
+  // Every served skill is authored for more than one host. Normalize all user-ask tools to
+  // the Codex-native `request_user_input` here, once, instead of editing 82 skills by hand.
+  const kitAskTools = normalizeSkillTree(paths.kitSkills(specDir))
+  report.askTools = kitAskTools
+
   // The aggregate dir was just deleted with the old kit tree; rebuild it before relinking.
   const assetRoot = input.assetRoot === undefined
     ? findAssetRoot(path.dirname(fileURLToPath(import.meta.url)))
     : input.assetRoot
   if (assetRoot) {
+    const ownedAskTools = normalizeSkillTree(assetRoot)
+    report.askTools = {
+      files: kitAskTools.files + ownedAskTools.files,
+      replacements: kitAskTools.replacements + ownedAskTools.replacements,
+      notices: kitAskTools.notices + ownedAskTools.notices,
+    }
     const refresh = refreshAllAdaptedSkills({ kitSkillsDir: paths.kitSkills(specDir), assetRoot })
     report.adapted = { ok: refresh.ok, assetRoot, failed: refresh.failed || [] }
     if (!refresh.ok) report.warnings.push(`技能适配部分失败：${JSON.stringify(refresh.failed || refresh.error)}`)

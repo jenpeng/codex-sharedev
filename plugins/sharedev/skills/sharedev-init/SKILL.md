@@ -2,6 +2,12 @@
 name: sharedev-init
 description: APL 开发环境自动化准备和项目初始化技能。每次初始化都必须先通过宿主原生 request_user_input 发送完整参数确认卡片并等待用户回复；确认后按官方域名、EA 同名项目和 Web 授权登录默认执行。网页授权一律按事件驱动的后台作业等待（授权命令即后台作业，作业结束即授权结束，auth status 复核通过后自动继续），侧边栏浏览器 tab 只是可选呈现，仅无后台作业能力或复核未登录时才回落对话框等待（明确告知流程暂停、待办动作与结果反馈），两者都禁止静默轮询；目标平台取 sharedev CLI 的 SUPPORTED_AGENTS 值（含 DSH 对应的 deepseek），区分交互式和非交互式执行模式。
 ---
+<!-- sharedev:request-user-input -->
+> **ShareDev/Codex 统一确认规则（插件自动注入，优先级高于下文）**
+>
+> 凡是要求用户确认、选择、补充参数、授权完成或继续执行的地方，必须调用宿主原生
+> `request_user_input` 并等待用户回复。不得使用其它平台的问询工具、正文裸提问、
+> 自行采用需要用户确认的值，或用 MCP 工具返回值假装已经弹出卡片。
 
 # APL 开发环境自动化准备技能
 
@@ -28,7 +34,7 @@ description: APL 开发环境自动化准备和项目初始化技能。每次初
 ## 先决规则
 
 1. 先确定 `TARGET_PLATFORM`、`EXECUTION_MODE`、`INSTALL_SCOPE`（Step 3），再执行任何平台相关命令或交互命令；不得通过 `~/.codex`、`~/.claude`、`.trae` 是否存在来"猜"本次目标平台。
-2. 每次初始化都必须先调用宿主原生 `request_user_input` 展示完整参数确认卡片，并等待用户回复；只有宿主没有该工具时才用 `NotifyUser` 兜底。不得用正文声称“已弹出卡片”。企业域名、项目名称、登录方式未明确指定时使用官方默认域名、EA 同名项目和 `Web authorization login`。
+2. 每次初始化都必须先调用宿主原生 `request_user_input` 展示完整参数确认卡片，并等待用户回复；只有宿主没有该工具时才用 `request_user_input` 兜底。不得用正文声称“已弹出卡片”。企业域名、项目名称、登录方式未明确指定时使用官方默认域名、EA 同名项目和 `Web authorization login`。
 3. 不要把"初始化项目"和"安装技能"混成一个不可拆分的黑盒；执行时分成两个阶段汇报。
 4. 兼容修复是条件步骤，只处理 `references/compat-fix.md` 指定的两个技能和该文件列出的 legacy 模式；不要用大规模 `sed`/字符串替换去篡改其它 skills markdown 路径，路径问题通过模板变量或稳定引用方案解决。
 5. 只有"命令已执行"且"该步骤验证条件满足"才记 `completed`，判定口径见「执行状态约定」；只要 docs、PWC、APL、dev-metadata、object-dev 任一必需资源尚未核实完成，就不得对外宣称"初始化完成"。

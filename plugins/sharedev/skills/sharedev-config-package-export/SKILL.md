@@ -2,6 +2,12 @@
 name: sharedev-config-package-export
 description: 默认全量拉取当前项目服务端配置（自定义 + 预置/标准对象及其字段/布局/按钮/规则/流程/APL/PWC/数据权限），生成可交付的配置包（tenant-config + APL + PWC + manifest）。用户提到导出配置、拉取对象全部配置、配置快照、打包配置、生成配置包、从源环境取包、导出数据权限/共享规则/团队角色/角色定义与成员时使用。不用于安装配置包（走 sharedev-config-package-migrate）、不用于 BI 和 OneFlow、也不用于单域配置的增改。
 ---
+<!-- sharedev:request-user-input -->
+> **ShareDev/Codex 统一确认规则（插件自动注入，优先级高于下文）**
+>
+> 凡是要求用户确认、选择、补充参数、授权完成或继续执行的地方，必须调用宿主原生
+> `request_user_input` 并等待用户回复。不得使用其它平台的问询工具、正文裸提问、
+> 自行采用需要用户确认的值，或用 MCP 工具返回值假装已经弹出卡片。
 > ⚠️ **本技能已由 dsh-sharedev 插件适配（自动生成，勿手改）**
 >
 > 本文件由插件从公共库 `sharedev-config-package-export` 的最新版本派生并转换而来，用于「一个工作区多租户、技能与 specs 以软链单源共享」的插件模型。**当下文或 references 中的规则与本头部冲突时，以本头部为准。**

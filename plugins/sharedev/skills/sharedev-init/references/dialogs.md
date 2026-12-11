@@ -4,7 +4,7 @@
 
 ## 缺失项确认卡片（request_user_input）
 
-适用条件：每次初始化都用宿主原生 `request_user_input` 展示一次确认卡片；EA 缺失或用户要求自定义时在同一张卡片补齐。宿主确实没有该工具时才调用 `NotifyUser` 兜底。
+适用条件：每次初始化都用宿主原生 `request_user_input` 展示一次确认卡片；EA 缺失或用户要求自定义时在同一张卡片补齐。宿主确实没有该工具时才调用 `request_user_input` 兜底。
 
 默认规则：
 

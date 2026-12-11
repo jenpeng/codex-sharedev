@@ -353,7 +353,7 @@ sharedev-data-auth → (common-privilege list / data-*-list / team-role-list / d
 | 阶段 | 动作 | Phase Gate | 说明 |
 |------|------|-----------|------|
 | G0 | 识别需求中出现"造样例数据/测试数据/批量造记录/清理 mock"字样 | — | 仅当**用户本轮输入**明确点名；由会话先例、`deliverables/mock_data/` 既有产物或已部署 Mock 函数推断的一律不算 |
-| G1 | 🚫 **样例数据确认闸（硬停止）** | ✅ 用户明确同意 | 用 `AskUserQuestion` 展示：目标对象、行数、是否复用 `MockDataGenerator__c`/`MockDataCleaner__c`、清理策略与残留风险；未确认则该节点从链中移除，主链继续 |
+| G1 | 🚫 **样例数据确认闸（硬停止）** | ✅ 用户明确同意 | 用 `request_user_input` 展示：目标对象、行数、是否复用 `MockDataGenerator__c`/`MockDataCleaner__c`、清理策略与残留风险；未确认则该节点从链中移除，主链继续 |
 | G2 | `Skill: sharedev-mock-data` | ❌ 技能内部自管 | 由 mock-data 自身 Phase A→H 执行（取证→写池+校验→函数→双检→审查 E→发布 F→实测 G→清理 H），其 E/F(H purge) 硬停止**独立存在**，G1 不替代任何一次 |
 | G3 | 收尾声明 | — | 向用户复述：已造数据范围、`mock_data` 记录文件位置、未清理残留及后续清理入口 |
 

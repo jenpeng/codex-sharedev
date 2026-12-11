@@ -2,6 +2,12 @@
 name: sharedev-config-package-migrate
 description: 把 ShareDev 配置包（tenant-config 对象字段规则布局 + apl 函数 + pwc 组件插件 + 流程 + 数据权限）安装到目标租户的迁移编排技能。用户提到配置包、安装包装配、跨环境迁移、tenant-config 导入、字段属性收敛、包体检、迁移数据权限/共享规则组/团队角色/角色定义与成员时使用。不用于从零设计对象（走 sharedev-object）、只读排查同步异常（走 sharedev-erpdss-ops）。
 ---
+<!-- sharedev:request-user-input -->
+> **ShareDev/Codex 统一确认规则（插件自动注入，优先级高于下文）**
+>
+> 凡是要求用户确认、选择、补充参数、授权完成或继续执行的地方，必须调用宿主原生
+> `request_user_input` 并等待用户回复。不得使用其它平台的问询工具、正文裸提问、
+> 自行采用需要用户确认的值，或用 MCP 工具返回值假装已经弹出卡片。
 > ⚠️ **本技能已由 dsh-sharedev 插件适配（自动生成，勿手改）**
 >
 > 本文件由插件从公共库 `sharedev-config-package-migrate` 的最新版本派生并转换而来，用于「一个工作区多租户、技能与 specs 以软链单源共享」的插件模型。**当下文或 references 中的规则与本头部冲突时，以本头部为准。**

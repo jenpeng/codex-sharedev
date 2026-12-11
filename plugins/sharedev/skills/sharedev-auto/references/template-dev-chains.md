@@ -162,7 +162,7 @@ flow-def → <flow-skill> → [部署确认] → (创建即部署)
 | -- | --------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1  | `Skill: sharedev-flow-def`                                                                                            | ❌ 仅预读                | 加载公用数据结构规范（gateway-conditions / rule / assignee-config / node-types），不生成任何文件                                                                                                    |
 | 2a | `Skill: sharedev-bpm-def` / `sharedev-approval` / `sharedev-stage-def` / `sharedev-workflow-def` / `sharedev-oneflow` | ❌ 仅生成配置              | flow-skill 内部完成需求提取、配置生成，保存到 `tenant-config/<flow-type>/<temp-dir>/`，**此时 deploy CLI 尚未执行**。Skill 名称以映射表 YAML `name` 为准，不要用目录名 `sharedev-approval-def` / `sharedev-oneflow-def` |
-| 2b | 🚫 **配置摘要确认（强制硬停止）**                                                                                                  | —                    | flow-skill 内部或编排器展示配置摘要（名称、入口对象、节点结构、处理人、触发条件、适用范围等），使用 `AskUserQuestion` 等待用户明确确认"确认部署"                                                                                        |
+| 2b | 🚫 **配置摘要确认（强制硬停止）**                                                                                                  | —                    | flow-skill 内部或编排器展示配置摘要（名称、入口对象、节点结构、处理人、触发条件、适用范围等），使用 `request_user_input` 等待用户明确确认"确认部署"                                                                                        |
 | 2c | flow-skill 继续执行                                                                                                       | ✅ **用户确认后执行 deploy** | 用户确认后，flow-skill 执行 deploy CLI。部署完成后回填 sourceWorkflowId 到本地目录名。**若用户选择"需要修改"，返回 2a 修改配置**                                                                                       |
 
 ### 部署确认闭环说明
@@ -237,7 +237,7 @@ OneFlow（Skill 调用名 `sharedev-oneflow`，目录 `sharedev-oneflow-def`）�
 
 - **与 Template C 的差异**：C 是"配置/部署分离"（实现阶段只写本地文件，最后在 🚫 部署前统一 push）；F 是"创建即部署"（确认机关在 flow-skill 内部 HARD-GATE），且 F 由编排器直接调用 skill、不经子代理
 - **例外：OneFlow（`sharedev-oneflow-def`）** 采用生成→确认→部署的分离模式——生成 definition 后先询问"是否保存/部署"，用户明确确认后才执行 `sharedev flow-dev deploy`
-- **🚫 部署前必须有用户签字**：优先由 flow-skill 内部拦截；未拦截时编排器兜底（读 `tenant-config/<flow-type>/<temp-dir>/` 的 `workflow.json`/`rule.json` → 输出配置摘要表格 → `AskUserQuestion` 选择"确认部署"/"需要修改" → 确认后放行）
+- **🚫 部署前必须有用户签字**：优先由 flow-skill 内部拦截；未拦截时编排器兜底（读 `tenant-config/<flow-type>/<temp-dir>/` 的 `workflow.json`/`rule.json` → 输出配置摘要表格 → `request_user_input` 选择"确认部署"/"需要修改" → 确认后放行）
 - **L5-F 风险**：Flow 已部署且不可回滚，后续 Object/Field/APL/PWC 失败会造成字段不存在与部署不一致；必须在 plan.md 把 field 排在 flow-def 之前
 - **部署后回填**：临时目录改名为 `sourceWorkflowId`、`workflow.json` 的 `rule` 写入 `workflowSrcId`、记录 id 供 update 使用
 
