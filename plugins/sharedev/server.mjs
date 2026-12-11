@@ -33,6 +33,7 @@ import { defaultStoreRoot } from './lib/store.js'
 import { setupLinks, syncFull, inspectEnvironment } from './capabilities.mjs'
 import { openIncognito } from './lib/external-browser.js'
 import { normalizeSkillTree } from './lib/skill-adapt.js'
+import { createPluginUpdateChecker } from './lib/plugin-update.js'
 
 const WORKSPACE = process.env.SHAREDEV_WORKSPACE_ROOT || ''
 const STORE = process.env.SHAREDEV_STORE_ROOT || defaultStoreRoot()
@@ -43,6 +44,13 @@ const STORE = process.env.SHAREDEV_STORE_ROOT || defaultStoreRoot()
 const SPEC_DIR = process.env.SHAREDEV_SPEC_DIR || '.codex'
 const pendingLogins = new Map()
 const PLUGIN_ROOT = path.dirname(fileURLToPath(import.meta.url))
+const PLUGIN_VERSION = (() => {
+  try { return JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'plugin.json'), 'utf8')).version || '0.0.0' }
+  catch { return '0.0.0' }
+})()
+const checkPluginUpdate = createPluginUpdateChecker({ currentVersion: PLUGIN_VERSION })
+
+void checkPluginUpdate()
 
 // Serve already-installed skills with the Codex-native ask tool even before the next sync.
 try { normalizeSkillTree(path.join(PLUGIN_ROOT, 'skills')) } catch { /* read-only cache: sync will retry */ }
@@ -123,7 +131,15 @@ const tools = {
       profiles: reg.list,
       activeProfile: reg.active,
     })
-    return { line: statusLine(status), cli: status.cli, store: status.store, profiles: status.profiles, blocking: status.preflight?.blocking ?? [], hint: reg.error ? `注册表读取失败：${reg.error}` : undefined }
+    return {
+      line: statusLine(status),
+      plugin: await checkPluginUpdate(),
+      cli: status.cli,
+      store: status.store,
+      profiles: status.profiles,
+      blocking: status.preflight?.blocking ?? [],
+      hint: reg.error ? `注册表读取失败：${reg.error}` : undefined,
+    }
   },
 
   async sharedev_profiles(args) {
@@ -465,7 +481,7 @@ rl.on('line', async (line) => {
       return reply(id, {
         protocolVersion: params?.protocolVersion || '2024-11-05',
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'sharedev', version: '1.2.0' },
+        serverInfo: { name: 'sharedev', version: PLUGIN_VERSION },
         instructions: 'ShareDev 多租户环境工具。先看 sharedev_status，再按需要 sync/login。写操作要用户确认。所有用户询问/决策必须调用宿主原生 request_user_input；不要用 NotifyUser 代替等待卡片。',
       })
     }
@@ -475,7 +491,11 @@ rl.on('line', async (line) => {
       const fn = tools[params?.name]
       if (!fn) return replyError(id, -32602, `unknown tool: ${params?.name}`)
       try {
-        const value = await fn(params?.arguments || {})
+        let value = await fn(params?.arguments || {})
+        if (value && typeof value === 'object' && !Array.isArray(value)) {
+          const update = await checkPluginUpdate()
+          if (update?.updateAvailable || params?.name === 'sharedev_status') value = { ...value, pluginUpdate: update }
+        }
         return reply(id, { content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] })
       } catch (error) {
         return reply(id, { content: [{ type: 'text', text: String(error?.stack || error?.message || error) }], isError: true })

@@ -1,6 +1,6 @@
 {
   "name": "sharedev",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "description": "ShareDev (纷享销客 CRM) multi-tenant environment: status, profiles, device-flow login, kit sync and preflight.",
   "keywords": [
     "sharedev",

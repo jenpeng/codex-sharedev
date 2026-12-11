@@ -18,6 +18,7 @@ import { extendedPath, winBinDirs } from './lib/proc.js'
 import { findPython } from './lib/audit.js'
 import { registryPath } from './lib/profiles.js'
 import { normalizeAskTools, ensureUserInputNotice } from './lib/skill-adapt.js'
+import { compareVersions, createPluginUpdateChecker } from './lib/plugin-update.js'
 import { setupLinks, syncFull, inspectEnvironment, findAssetRoot } from './capabilities.mjs'
 
 let failures = 0
@@ -28,6 +29,7 @@ const normalizedAsk = normalizeAskTools('AskUserQuestion ask_user_question Notif
 check('技能询问工具统一改写为 request_user_input', normalizedAsk === 'request_user_input request_user_input request_user_input request_user_input', normalizedAsk)
 const noticed = ensureUserInputNotice('---\nname: x\n---\n\n# X\n')
 check('技能注入统一 request_user_input 规则', noticed.includes('request_user_input') && ensureUserInputNotice(noticed) === noticed, noticed.slice(0, 100))
+check('版本比较识别新版', compareVersions('1.3.2', '1.3.3') < 0 && compareVersions('1.3.3', '1.3.3') === 0, `${compareVersions('1.3.2', '1.3.3')}`)
 
 const ROOT = mkdtempSync(path.join(tmpdir(), 'sdcap-'))
 const STORE = path.join(ROOT, 'store')

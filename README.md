@@ -20,6 +20,9 @@
     codex plugin marketplace upgrade sharedev
     codex plugin marketplace remove sharedev
 
+插件运行时会每 5 分钟最多检查一次 GitHub 上的 `plugins/sharedev/plugin.json` 版本。发现新版时，
+工具结果会附带 `pluginUpdate`；`sharedev_status` 始终显示当前版本、远端版本和升级命令。
+
 装完在租户目录执行一次，把 82 个技能落到 `.codex/skills/`（kit 原生支持 codex）：
 
     cd <租户目录> && sharedev init --agent codex

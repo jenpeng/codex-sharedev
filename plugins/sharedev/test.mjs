@@ -68,6 +68,7 @@ try {
   check('sharedev_status 返回 CLI 版本', Boolean(parsed.cli?.installed), parsed.cli && JSON.stringify(parsed.cli))
   check('sharedev_status 报告是否落后 npm', 'needsUpdate' in (parsed.cli || {}), JSON.stringify(parsed.cli?.needsUpdate))
   check('sharedev_status 有 store 概览', Boolean(parsed.store), `skills=${parsed.store?.skills?.count}`)
+  check('sharedev_status 检测插件版本', Boolean(parsed.plugin?.currentVersion), JSON.stringify(parsed.plugin))
 
   const profiles = await rpc('tools/call', { name: 'sharedev_profiles', arguments: {} })
   const pl = JSON.parse(profiles.result.content[0].text)
