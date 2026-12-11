@@ -1,6 +1,6 @@
 ---
 name: sharedev-init
-description: APL 开发环境自动化准备和项目初始化技能。企业 EA、企业域名、项目名称、登录方式四项信息统一通过对话框采集；网页授权一律按事件驱动的后台作业等待（授权命令即后台作业，作业结束即授权结束，auth status 复核通过后自动继续），侧边栏浏览器 tab 只是可选呈现，仅无后台作业能力或复核未登录时才回落对话框等待（明确告知流程暂停、待办动作与结果反馈），两者都禁止静默轮询；目标平台取 sharedev CLI 的 SUPPORTED_AGENTS 值（含 DSH 对应的 deepseek），区分交互式和非交互式执行模式。
+description: APL 开发环境自动化准备和项目初始化技能。每次初始化都必须先通过宿主原生 request_user_input 发送完整参数确认卡片并等待用户回复；确认后按官方域名、EA 同名项目和 Web 授权登录默认执行。网页授权一律按事件驱动的后台作业等待（授权命令即后台作业，作业结束即授权结束，auth status 复核通过后自动继续），侧边栏浏览器 tab 只是可选呈现，仅无后台作业能力或复核未登录时才回落对话框等待（明确告知流程暂停、待办动作与结果反馈），两者都禁止静默轮询；目标平台取 sharedev CLI 的 SUPPORTED_AGENTS 值（含 DSH 对应的 deepseek），区分交互式和非交互式执行模式。
 ---
 
 # APL 开发环境自动化准备技能
@@ -10,7 +10,7 @@ description: APL 开发环境自动化准备和项目初始化技能。企业 EA
 ## 目标
 
 1. 检查并安装 `sharedev` CLI
-2. 通过对话框采集企业 EA、企业域名、项目名称、登录方式（`settings.json` 仅作预填）
+2. 解析企业 EA、企业域名、项目名称、登录方式；无论参数是否完整，都必须通过宿主原生 request_user_input 发送完整确认卡片并等待用户回复，确认后才执行初始化
 3. 初始化 `<enterpriseRoot>/` 工作区
 4. 拉取 docs、PWC、APL、dev-metadata、object-dev
 5. 初始化目标平台的 spec 模板
@@ -22,13 +22,13 @@ description: APL 开发环境自动化准备和项目初始化技能。企业 EA
 
 | 时机 | 读取 |
 |---|---|
-| Step 3.5 采集四项信息前、Step 4/1.8 发起网页授权前 | `references/dialogs.md`（四个信息采集对话框的完整选项、分级流程、参数拼装；对话框 5 的两种网页授权等待模式） |
+| Step 3.5 展示确认卡片前、Step 4/1.8 发起网页授权前 | `references/dialogs.md`（默认参数规则、确认卡片的完整选项、分级流程、参数拼装；对话框 5 的两种网页授权等待模式） |
 | Step 8 之后，且已安装的两个旧技能命中 legacy 路径时 | `references/compat-fix.md`（映射表、脚本、验证） |
 
 ## 先决规则
 
 1. 先确定 `TARGET_PLATFORM`、`EXECUTION_MODE`、`INSTALL_SCOPE`（Step 3），再执行任何平台相关命令或交互命令；不得通过 `~/.codex`、`~/.claude`、`.trae` 是否存在来"猜"本次目标平台。
-2. 四项必须输入一律通过对话框逐项采集（`references/dialogs.md`），不得用正文纯文本提问、不得自行决定、不得跳过或使用默认值。
+2. 每次初始化都必须先调用宿主原生 `request_user_input` 展示完整参数确认卡片，并等待用户回复；只有宿主没有该工具时才用 `NotifyUser` 兜底。不得用正文声称“已弹出卡片”。企业域名、项目名称、登录方式未明确指定时使用官方默认域名、EA 同名项目和 `Web authorization login`。
 3. 不要把"初始化项目"和"安装技能"混成一个不可拆分的黑盒；执行时分成两个阶段汇报。
 4. 兼容修复是条件步骤，只处理 `references/compat-fix.md` 指定的两个技能和该文件列出的 legacy 模式；不要用大规模 `sed`/字符串替换去篡改其它 skills markdown 路径，路径问题通过模板变量或稳定引用方案解决。
 5. 只有"命令已执行"且"该步骤验证条件满足"才记 `completed`，判定口径见「执行状态约定」；只要 docs、PWC、APL、dev-metadata、object-dev 任一必需资源尚未核实完成，就不得对外宣称"初始化完成"。
@@ -38,11 +38,11 @@ description: APL 开发环境自动化准备和项目初始化技能。企业 EA
    - **网页授权**：等待一律是**事件驱动的后台作业等待**——授权命令（插件的 `sharedev_profile.login` 或后台 `sharedev auth login`）本身就是那个作业，作业结束时人已经完成了（或放弃了）授权，宿主会把完成通知送回本会话；结束后 `sharedev auth status` 复核通过即**自动继续下一步，全程不弹对话框要用户点"已完成授权"**。侧边栏浏览器 tab（`sharedev_browser` / 插件 login 内建）只是把链接送到用户眼前的**可选呈现**，tab 开没开、`via` 是什么都不改变等待方式。只有两类情况回落**对话框等待**：宿主完全不具备后台作业等待能力，或作业已结束但 `sharedev auth status` 复核仍未登录（此时把失败原因与**新**链接写进对话框）。
    - 其它需要用户动手的环节，以及对话框兜底，一律走对话框：明确告知**流程已暂停、需要用户做什么（含授权链接/验证码等关键数据）、完成后如何告知**；确认后立即把验证结果（如 `sharedev auth status` 输出）原样回显给用户。链接与验证码的**转达**用正文原样给出即可（那是数据，不是提问），不得用正文提问代替对话框采集。
    - 两种模式都不得在前台静默轮询或空转等待；授权是否成功**只能由 `sharedev auth status` 的输出生效**，不得凭作业退出码、tab 状态或页面观感宣称已登录。
-9. **ShareDev 插件能力优先**：本工作区装有 `sharedev_*` 工具时，采集到 `LOGIN_METHOD=web` 后用 `sharedev_profile.login` 发起授权（它已内建后台作业、链接解析、侧边栏 tab 与完成通知），不要重复手写 `nohup`/日志轮询方案。插件不存在时按原有 CLI 路径执行，技能行为不变。
+9. **ShareDev 插件能力优先**：本工作区装有 `sharedev_*` 工具时，采集到 `LOGIN_METHOD=web` 后用 `sharedev_login` 发起授权（它立即打开外部无痕浏览器并返回链接），随后用 `sharedev_login_wait` 等待授权完成，不要重复手写 `nohup`/日志轮询方案。插件不存在时按原有 CLI 路径执行，技能行为不变。
 
 ## 必须输入
 
-企业 EA（`ENTERPRISE_EA`）、企业域名（`DOMAIN`）、项目名称（`PROJECT_NAME`）、登录方式（`LOGIN_METHOD`）四项一律通过 Step 3.5 对话框采集。项目根目录 `settings.json` 或已有 `<enterpriseRoot>/.sharedev/settings.json` 中的 `enterpriseEA` / `domain` / `certificate` 只能作为对话框推荐项预填，最终值以用户选择为准。
+`request_user_input` 确认卡片是初始化的强制入口。企业 EA 必须由用户明确给出或从 `settings.json` 候选值采用；企业域名默认 `https://www.fxiaoke.com`，项目名称默认与 EA 相同，登录方式默认 `web`。这些默认值只能作为卡片中的预选结果，必须等用户回复确认后才能执行。
 
 ## 运行时变量
 
@@ -51,15 +51,15 @@ description: APL 开发环境自动化准备和项目初始化技能。企业 EA
 | 变量 | 含义 |
 |---|---|
 | `<workspaceRoot>` | 当前项目根目录，即 `settings.json` 所在目录 |
-| `<ENTERPRISE_EA>` | 企业 EA 名，由 Step 3.5 对话框采集，例如 `fktest10425` |
-| `<PROJECT_NAME>` | 项目目录名，由 Step 3.5 对话框采集，默认与 `<ENTERPRISE_EA>` 相同 |
+| `<ENTERPRISE_EA>` | 企业 EA 名，由用户提供、`settings.json` 候选值或 Step 3.5 补问确定，例如 `fktest10425` |
+| `<PROJECT_NAME>` | 项目目录名，默认与 `<ENTERPRISE_EA>` 相同；用户明确要求自定义时才对话框采集 |
 | `<enterpriseRoot>` | 企业工程目录，默认是 `<workspaceRoot>/<PROJECT_NAME>`；如果当前目录本身已经包含 `.sharedev/`、`package/`、`pwc/`，则当前目录就是 `<enterpriseRoot>` |
 | `<spec-dir>` | 目标平台的 spec 目录，取值见「平台矩阵」 |
 | `<enterpriseEA>` | 写回已安装技能 markdown 的**目录占位符**，指企业工程目录名（等于 `<PROJECT_NAME>`，默认等于 `<ENTERPRISE_EA>`）。运行期由 agent 按当前上下文解析，不得在技能源码里渲染成具体工程名 |
 
 `-e` 参数是企业 EA，不是绝对工程根路径；`-p` 是项目目录名，缺省等于 EA。首次初始化在 `<workspaceRoot>` 执行时用 `-e <ENTERPRISE_EA> -p <PROJECT_NAME>`；已经位于 `<enterpriseRoot>` 刷新时必须改用 `-e .`，否则会在当前目录下再创建一个同名子目录。不要把 `<PROJECT_NAME>` 当成"当前工程根目录路径"拼接进路径判断。
 
-`settings.json` 不存在时**不中止初始化**：标记 `SETTINGS_MISSING=true`，四项信息全部走对话框采集，不得凭空编造。
+`settings.json` 不存在时**不中止初始化**：标记 `SETTINGS_MISSING=true`；EA 已给出时继续按默认域名、项目名和 Web 授权执行，EA 缺失时才补问，不得凭空编造。
 
 ## 平台矩阵
 
@@ -143,15 +143,15 @@ spec 目录是 `<enterpriseRoot>/<spec-dir>/`，其下为 `skills/` 与 `specs/`
 1. 读取 `<enterpriseRoot>/.sharedev/settings.json`（或 `<workspaceRoot>/.sharedev/settings.json`），获取 `certificate` 字段值
 2. 取到值 → 执行 `sharedev config --certificate="<获取到的值>"`
 3. `settings.json` 缺失或无法解析 → 提示用户手动执行 `sharedev config --certificate=your-token`
-4. 若 `settings.json` 中 `loginMethod` 为 `web`（网页授权登录的工作区），改为重新走网页授权，并按 `references/dialogs.md`「对话框 5」的等待模式处理（有 ShareDev 插件时优先 `sharedev_profile.login`——未纳管项目传 rootPath；否则后台 `sharedev auth login`；两者都按作业完成事件等待，复核未登录才回落对话框），不得改用 certificate 兜底
+4. 若 `settings.json` 中 `loginMethod` 为 `web`（网页授权登录的工作区），改为重新走网页授权，并按 `references/dialogs.md`「对话框 5」的等待模式处理（有 ShareDev 插件时优先 `sharedev_login`——未纳管项目传 rootPath，随后 `sharedev_login_wait`；否则后台 `sharedev auth login`；两者都按作业完成事件等待，复核未登录才回落对话框），不得改用 certificate 兜底
 
 > 此兜底在每次 CLI 远程命令（`init`、`pull`、`push`、`deploy`、`list`、`detail` 等）输出含 authorization 错误时自动触发。重认证后同一命令仍失败，说明 certificate 已过期，需要管理员提供新 token。
 
 验证：`sharedev auth status` 确认登录态已恢复。
 
-### Step 2: 读取 settings.json（仅用于预填对话框）
+### Step 2: 读取 settings.json（仅用于预填确认卡片）
 
-读取项目根目录 `settings.json` 和已存在工作区的 `<enterpriseRoot>/.sharedev/settings.json`，提取 `enterpriseEA`、`domain`、`certificate`、项目目录名，分别作为对话框 1/2/4/3 的推荐值。`certificate` 缺失时不中止、不编造、不沿用旧 token：在对话框 4 中由用户在 `Web authorization login` 与 `Developer certificate` 之间选择。
+读取项目根目录 `settings.json` 和已存在工作区的 `<enterpriseRoot>/.sharedev/settings.json`，提取 `enterpriseEA`、`domain`、`certificate`、项目目录名，分别作为确认卡片中的推荐值。`certificate` 缺失时不中止、不编造、不沿用旧 token：在确认卡片中由用户在 `Web authorization login` 与 `Developer certificate` 之间选择。
 
 随后判断目录层级：当前目录已存在 `.sharedev/`、`package/`、`pwc/` 则当前目录就是 `<enterpriseRoot>`；否则 `<enterpriseRoot> = <workspaceRoot>/<PROJECT_NAME>`，`<PROJECT_NAME>` 来自对话框 3。
 
@@ -163,17 +163,17 @@ spec 目录是 `<enterpriseRoot>/<spec-dir>/`，其下为 `skills/` 与 `specs/`
 2. 当前代理环境已知时，可按「推荐默认值」选取。
 3. 若当前环境是 Trae agent，而不是用户亲自操作的共享前台终端，`EXECUTION_MODE` 必须选 `noninteractive`，不能默认走 `interactive`。
 
-### Step 3.5: 交互采集（对话框模式，强制）
+### Step 3.5: 参数解析与确认（必发确认卡片）
 
-对齐 `sharedev init` 交互模式的信息采集顺序：**企业 EA → 企业域名 → 项目名称 → 登录方式**。逐项通过宿主的用户提问对话框工具（DSH：`ask_user_question`）采集。
+先按默认规则解析：`DOMAIN=https://www.fxiaoke.com`、`PROJECT_NAME=<ENTERPRISE_EA>`、`LOGIN_METHOD=web`。无论参数是否完整，都必须调用一次宿主原生 `request_user_input` 展示完整确认卡片并等待回复；用户确认后才能进入 Step 4。EA 缺失时在同一张卡片要求用户补齐，用户明确要求自定义域名、项目名或登录方式时在同一张卡片中写明实际值。
 
-**宿主对话框工具缺失时的降级（NotifyUser 变通）**：先确认宿主确实没有提问对话框工具（用工具检索确认，不得凭印象跳过）；确认缺失后，按 `references/dialogs.md` 中「NotifyUser 变通」执行。该变通仍视为对话框采集，四项信息仍必须由用户决定，不得用普通正文裸提问、不得自行填默认值；报告一 Step 3.5 须注明采集通道为 `NotifyUser 变通`。
+**确认卡片（request_user_input）**：按 `references/dialogs.md` 中「确认卡片」执行；每次初始化都必发并等待用户回复。报告一 Step 3.5 须注明用户确认结果与采用的默认值。
 
 完整选项表、分级选择流程、自由输入项处理、取消与失败判定，见 **`references/dialogs.md`**（本步执行前必须读取）。
 
 ### Step 4: 初始化项目
 
-参数一律来自 Step 3.5 对话框：`-e <ENTERPRISE_EA> -p <PROJECT_NAME> -d <DOMAIN>`（`-d` 必须是完整 URL，见 `references/dialogs.md`）；`LOGIN_METHOD=web` 不带 `-c`，`LOGIN_METHOD=certificate` 追加 `-c <certificate>`；`CUSTOM_DOMAIN=true` 追加 `--open-api-url <url>`。
+参数来自用户确认后的 Step 3.5 结果：`-e <ENTERPRISE_EA> -p <PROJECT_NAME> -d <DOMAIN>`（`-d` 必须是完整 URL，见 `references/dialogs.md`）；`LOGIN_METHOD=web` 不带 `-c`，`LOGIN_METHOD=certificate` 追加 `-c <certificate>`；`CUSTOM_DOMAIN=true` 追加 `--open-api-url <url>`。
 
 **首次初始化（当前位于 `<workspaceRoot>`）：**
 
@@ -201,7 +201,7 @@ sharedev init --yes --agent <TARGET_PLATFORM> --pull-all-apl --pull-all-pwc -e .
 | 终端 | 做法 |
 |---|---|
 | 用户可直接操作的前台终端 | 执行不带 `-c` 的 `sharedev init -e <ENTERPRISE_EA> -p <PROJECT_NAME> -d <DOMAIN>`，在 CLI 的 `Select login method` 中选 `Web authorization login`，把终端打印的授权链接与设备验证码转达用户 |
-| agent 代执行（无交互终端） | 先执行**不带 `-c`** 的 `sharedev init --yes ...` 建好工作区（远端资源因无凭证被跳过），再发起网页授权：**优先 `sharedev_profile.login {rootPath:"<enterpriseRoot>"}`**（2026-12 起 login 支持已 init 未纳管的项目：按 rootPath 临时构建授权对象，不写注册表，纳管仍是 adopt 的事）；插件不存在时才退回在 `<enterpriseRoot>` 内后台执行 `sharedev auth login` |
+| agent 代执行（无交互终端） | 先执行**不带 `-c`** 的 `sharedev init --yes ...` 建好工作区（远端资源因无凭证被跳过），再发起网页授权：**优先 `sharedev_login {rootPath:"<enterpriseRoot>"}`**，随后 `sharedev_login_wait {rootPath:"<enterpriseRoot>", timeoutMs:240000}`；插件不存在时才退回在 `<enterpriseRoot>` 内后台执行 `sharedev auth login` |
 
 `sharedev auth login` 执行约束（仅插件通道不可用时走这条路）：
 
@@ -211,7 +211,7 @@ sharedev init --yes --agent <TARGET_PLATFORM> --pull-all-apl --pull-all-pwc -e .
 3. 作业结束后在 `<enterpriseRoot>` 执行 `sharedev auth status` 确认登录态，**把结果原样回显给用户**：成功 → **自动继续 Step 5，不向用户弹确认对话框**；仍未登录或作业超时 → 把失败原因与**新**链接、验证码写进对话框 5 再等待，不得谎称已登录。
 4. 日志出现 `EACCES ... ~/.sharecrm-cli/session.lock` 时，说明进程无权写用户 HOME 目录，需在不受沙箱限制的终端重新执行。
 5. 若已存在残留的 `sharedev auth login` 进程占用登录态，先终止旧进程再重新发起，避免多个 device flow 互相干扰；重新发起后旧验证码立即作废，必须把**新**链接与新验证码交给通道或对话框，不得复用旧验证码。
-6. 插件路径（`sharedev_profile.login`）自己就会开 tab 与关 tab，不要重复调用 `sharedev_browser {action:"open"}`；`browser.state` 不是 `opened` 时按实际值说明，不得声称已自动打开。
+6. 插件路径（`sharedev_login`）自己会用外部无痕浏览器打开授权页，不要重复调用 `sharedev_browser {action:"open"}`；`browser.ok` 不是 `true` 时按实际值说明，不得声称已自动打开。
 
 **交互模式**（仅当用户明确希望手动选择**且**当前终端确实是用户可直接操作的前台终端时才允许，否则必须切换为非交互模式）：
 
@@ -437,10 +437,10 @@ Step 10 完成后，**必须在同一个回复中以文本形式输出报告一�
 | TARGET_PLATFORM | <实际值> |
 | EXECUTION_MODE | <实际值> |
 | INSTALL_SCOPE | <实际值> |
-| ENTERPRISE_EA | <对话框 1 选择结果> |
-| DOMAIN | <对话框 2 选择结果> |
-| PROJECT_NAME | <对话框 3 选择结果> |
-| LOGIN_METHOD | <对话框 4 选择结果：certificate/web> |
+| ENTERPRISE_EA | <用户提供、候选值或补问结果> |
+| DOMAIN | <默认值或补问结果> |
+| PROJECT_NAME | <默认值或补问结果> |
+| LOGIN_METHOD | <默认 web 或补问结果> |
 
 | 步骤 | 状态 | 说明 |
 |------|------|------|
@@ -448,7 +448,7 @@ Step 10 完成后，**必须在同一个回复中以文本形式输出报告一�
 | Step 1.8: 授权兜底 | <completed/incomplete/blocked/未触发> | <原因> |
 | Step 2: 读 settings.json | <completed/incomplete/blocked> | <原因> |
 | Step 3: 确定执行模式 | <completed/incomplete/blocked> | <原因> |
-| Step 3.5: 对话框采集 | <completed/incomplete/blocked> | <EA / 域名 / 项目名 / 登录方式 四项采集结果> |
+| Step 3.5: 参数解析与补问 | <completed/incomplete/blocked> | <EA / 域名 / 项目名 / 登录方式 解析结果；补问项与采用默认值> |
 | Step 4: 初始化项目 | <completed/incomplete/blocked> | <原因；含授权等待模式（事件驱动作业等待 / 对话框等待）与 sharedev auth status 实测结论> |
 | Step 5: 补齐文档和元数据 | <completed/incomplete/blocked> | <5 项资源状态逐个列出> |
 | Step 6: 初始化 spec 模板 | <completed/incomplete/blocked> | <原因> |

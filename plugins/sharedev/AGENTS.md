@@ -24,13 +24,13 @@
 
 ## 用户询问与决策的宿主适配
 
-技能文本可能仍写着 `AskUserQuestion`、`ask_user_question` 或 `request_user_input`。在本插件下，
-这些调用一律转换成 `NotifyUser`；不要按原文调用其它平台的问询工具，也不要直接写卡片文件或
-用正文裸提问。
+用户询问必须优先调用宿主原生的 `request_user_input`（本机宿主已启用
+`default_mode_request_user_input`）；只有宿主确实没有该工具时才调用 `NotifyUser` 兜底。
+不要用 MCP 工具调用结果假装已经弹出等待卡片，也不要直接写卡片文件或用正文裸提问。
 
-`NotifyUser` 只接受当前工作区；返回 `waitMode: "user-reply"`、卡片路径和 payload 后，必须暂停执行
-等待用户回复，再用回复文本解析选项。若返回 `workspace_root_missing`，
-先要求宿主注入 `SHAREDEV_WORKSPACE_ROOT`，不要扫描其它项目。
+`request_user_input` 是唯一的等待卡片通道。若宿主没有它，`NotifyUser` 只承担参数校验与
+兜底记录；返回 `workspace_root_missing` 时，先要求宿主注入 `SHAREDEV_WORKSPACE_ROOT`
+或按次传入当前工作区路径，不要扫描其它项目。
 
 ## 输出习惯
 

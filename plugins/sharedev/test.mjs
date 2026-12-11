@@ -6,6 +6,8 @@
  */
 import { spawn } from 'node:child_process'
 import path from 'node:path'
+import { readFile } from 'node:fs/promises'
+import { rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -17,6 +19,7 @@ const child = spawn(process.execPath, [path.join(HERE, 'server.mjs')], {
 })
 
 let stderr = ''
+let notifyCardPath = ''
 child.stderr.on('data', (b) => { stderr += b.toString() })
 
 const pending = new Map()
@@ -56,7 +59,7 @@ try {
 
   const list = await rpc('tools/list')
   const names = (list.result?.tools || []).map((t) => t.name)
-  check('tools/list 有 9 个工具', names.length === 9, names.join(','))
+  check('tools/list 有 12 个工具', names.length === 12, names.join(','))
   check('每个工具都有 inputSchema', (list.result.tools || []).every((t) => t.inputSchema?.type === 'object'))
 
   const status = await rpc('tools/call', { name: 'sharedev_status', arguments: {} }, 180000)
@@ -69,6 +72,10 @@ try {
   const profiles = await rpc('tools/call', { name: 'sharedev_profiles', arguments: {} })
   const pl = JSON.parse(profiles.result.content[0].text)
   check('sharedev_profiles 可调用', Array.isArray(pl.profiles), `${pl.profiles?.length} 个 / active=${pl.active}`)
+
+  const addBlocked = await rpc('tools/call', { name: 'sharedev_profile_add', arguments: { ea: 'x', domain: 'https://www.fxiaoke.com', certificate: 'blocked' } })
+  const addBlockedResult = JSON.parse(addBlocked.result.content[0].text)
+  check('profile_add 拒绝 certificate', addBlockedResult.ok === false && addBlockedResult.code === 'certificate_not_allowed', addBlockedResult.error)
 
   const gated = await rpc('tools/call', { name: 'sharedev_run', arguments: { args: ['pwc', 'deploy', 'x'] } })
   const gj = JSON.parse(gated.result.content[0].text)
@@ -87,6 +94,9 @@ try {
   check('NotifyUser 返回等待模式', notifyResult.ok === true && notifyResult.waitMode === 'user-reply', JSON.stringify(notifyResult))
   check('NotifyUser 返回当前工作区', notifyResult.workspaceRoot === WORKSPACE, notifyResult.workspaceRoot)
   check('NotifyUser 返回卡片与回复模板', Boolean(notifyResult.cardPath && notifyResult.notifyUser?.payload?.replyTemplate), JSON.stringify(notifyResult.cardPath))
+  notifyCardPath = notifyResult.cardPath
+  const notifyCard = JSON.parse(await readFile(notifyCardPath, 'utf8'))
+  check('NotifyUser 卡片已写入工作区', notifyCard.type === 'NotifyUser' && notifyCard.waitMode === 'user-reply', notifyResult.cardPath)
 
   const unknown = await rpc('tools/call', { name: 'nope', arguments: {} })
   check('未知工具被拒', unknown.error?.code === -32602, JSON.stringify(unknown.error))
@@ -98,8 +108,13 @@ try {
   console.log(`  FAIL 运行异常 — ${error.message}`)
   if (stderr) console.log(`  stderr: ${stderr.slice(0, 600)}`)
 } finally {
+  rm(notifyCardPath, { force: true })
   child.stdin.end()
   child.kill()
 }
+const exitCode = await new Promise((resolve) => {
+  const timeout = setTimeout(() => { child.kill('SIGKILL'); resolve(failures ? 1 : 0) }, 1000)
+  child.once('exit', () => { clearTimeout(timeout); resolve(failures ? 1 : 0) })
+})
 console.log(`\n${failures ? `❌ ${failures} 项失败` : '✅ 全部通过'}`)
-process.exitCode = failures ? 1 : 0
+process.exit(exitCode)

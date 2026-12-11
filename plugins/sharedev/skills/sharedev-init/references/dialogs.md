@@ -1,26 +1,33 @@
 # Step 3.5 对话框采集细则
 
-对齐 `sharedev init` 交互模式的信息采集顺序：**企业 EA → 企业域名 → 项目名称 → 登录方式**。四项必须由 agent 逐项通过宿主的用户提问对话框工具（DSH：`ask_user_question`）采集，**不得**用正文纯文本提问，**不得**自行填默认值或跳过。除四项采集外，**网页授权等待也必须走对话框**（见文末「对话框 5：网页授权等待」）——所有"流程暂停等用户操作"的时刻都要以对话框形式明确呈现，禁止前台静默轮询。
+对齐 `sharedev init` 的四项参数：**企业 EA → 企业域名 → 项目名称 → 登录方式**。每次初始化都必须先调用一次宿主原生 `request_user_input` 展示完整确认卡片；EA 缺失时同一张卡片补齐 EA，其余三项按官方默认值预选。用户回复确认后才能执行初始化。**网页授权等待按文末「对话框 5：网页授权等待」处理**，所有"流程暂停等用户操作"的时刻都要以对话框形式明确呈现，禁止前台静默轮询。
 
-## 宿主对话框工具缺失时的降级方案（NotifyUser 变通）
+## 缺失项确认卡片（request_user_input）
 
-适用条件：用工具检索确认宿主确实未提供提问对话框工具（如 `AskUserQuestion`/`ask_user_question`）后才可使用；工具存在时禁止降级。
+适用条件：每次初始化都用宿主原生 `request_user_input` 展示一次确认卡片；EA 缺失或用户要求自定义时在同一张卡片补齐。宿主确实没有该工具时才调用 `NotifyUser` 兜底。
 
-流程：
+默认规则：
 
-1. 将上述四个对话框（含分级选择、`Other` 自由输入说明、取消方式）写成一份问答清单文档 `<workspaceRoot>/.sharedev-init-questions.md`；`settings.json` 有预填值时在对应选项上标注"（来自 settings.json，推荐）"。
-2. 通过宿主的 `NotifyUser` 工具携带该文档发起通知，暂停执行等待用户回复。
-3. 用户回复文本按各对话框选项原样解析为 `ENTERPRISE_EA`、`DOMAIN`、`PROJECT_NAME`、`LOGIN_METHOD`；有缺项或解析不了时再次发起 `NotifyUser` 追问，不得自行填默认值。
-4. 采集完成后删除问答清单文档，并在报告一 Step 3.5 中注明采集通道为 `NotifyUser 变通`。
-5. 用户明确回复取消 → Step 3.5 记 `blocked` 并终止。
+1. 企业 EA：用户已明确给出，或 `settings.json` 有候选值时直接采用；这是唯一没有安全默认值的必填项。
+2. 企业域名：默认 `https://www.fxiaoke.com (default)`。
+3. 项目名称：默认与 `ENTERPRISE_EA` 相同。
+4. 登录方式：默认 `Web authorization login`。
+5. 确认卡片是必发步骤：即使四项都能由用户输入或官方默认值推出，也必须通过 `request_user_input` 等待用户回复后继续。
+
+确认流程：
+
+1. 先按默认规则推导可确定项，再直接调用 `request_user_input`，把最终参数写入 `message`，把"确认执行"、“修改域名/项目名/登录方式”和"取消"写入 `questions` 与 `options`；EA 缺失时要求用户在同一张卡片回复 EA。
+2. 宿主返回等待卡片后暂停，等待用户回复。
+3. 用户回复后解析剩余参数；用户明确回复取消 → Step 3.5 记 `blocked` 并终止。
+4. 采集完成后在报告一 Step 3.5 中注明补问通道与采用的默认值。不要生成 `.sharedev-init-questions.md` 或其他中间问答文件。
 
 ## 通用规则
 
-1. 每一项都单独发起一次对话框调用；禁止在正文里写"请输入 EA"之类的问题。
-2. 每题只给 2–4 个选项（宿主对话框上限），超过时按下面的"分级选择"拆成多轮对话框。
-3. 自由输入项（`Other`）：凡需要用户输入文本（EA、自定义域名、Open API 地址、证书 token、自定义项目名）都必须引导用户选 `Other` 填写。
+1. `request_user_input` 的问题必须包含需要用户决定或补齐的完整内容；`options` 用来列出可选路径，不要依赖外部问答文件。
+2. 单次最多给 2–4 个选项；超过时按下面的"分级选择"拆成多轮 `request_user_input`。
+3. 自由输入项：凡需要用户输入文本（EA、自定义域名、Open API 地址、证书 token、自定义项目名），必须在消息中明确要求直接写明实际值。
 4. 采集结果原样记录到 `ENTERPRISE_EA`、`DOMAIN`、`PROJECT_NAME`、`LOGIN_METHOD`，并在报告一中原样体现，不得事后改写。
-5. 能从 `settings.json` 读到的值只能作为推荐项（标注来源），仍必须发起对话框让用户确认。
+5. 能从 `settings.json` 读到的候选 EA 可直接采用；若与用户明确给出值冲突，先补问后再继续。
 6. 用户选择"取消初始化"时立即终止，Step 3.5 记为 `blocked`。
 
 ## 对话框 1：企业 EA（自由输入）
@@ -66,26 +73,25 @@
 
 | 选项 | 说明 |
 |---|---|
-| `<ENTERPRISE_EA>` | 与 EA 同名（默认，推荐） |
-| 当前工作区目录名 | 复用 `<workspaceRoot>` 的目录名 |
-| 自定义 | 选 `Other` 填写项目目录名 |
+| `<ENTERPRISE_EA>` | 与 EA 同名（默认，直接采用） |
+| 当前工作区目录名 / 自定义 | 仅用户明确要求自定义时，选 `Other` 填写项目目录名 |
 
 ## 对话框 4：登录方式
 
 | 选项 | 用户选择后的处理 |
 |---|---|
-| `Web authorization login` | `LOGIN_METHOD=web`；init 不带 `-c`，并在 init 之后执行 `sharedev auth login` |
-| `Developer certificate` | `LOGIN_METHOD=certificate`；追加对话框 4-B 让用户用 `Other` 粘贴 certificate token，拿到后带 `-c <certificate>` |
+| `Web authorization login` | `LOGIN_METHOD=web`（默认）；init 不带 `-c`，并在 init 之后执行 `sharedev auth login` |
+| `Developer certificate` | 仅用户明确要求证书登录时选择；追加对话框 4-B 让用户用 `Other` 粘贴 certificate token，拿到后带 `-c <certificate>` |
 
 对话框 4-B（仅当选择 Developer certificate）：用 `Other` 粘贴 token；若用户未提供可用 token，退回对话框 4 重新选择，不得自行编造。
 
 ## 对话框 5：网页授权等待（事件驱动等待为主，对话框为兜底）
 
-`LOGIN_METHOD=web` 时，`sharedev_profile.login` / `sharedev auth login` 打印授权链接后必须等用户完成授权。**等待方式一律是事件驱动的后台作业等待**——授权命令本身就是那个后台作业，它退出即授权结束；对话框只在两类兜底场景使用。侧边栏浏览器 tab 只是可选呈现，不影响等待方式。
+`LOGIN_METHOD=web` 时，`sharedev_login` / `sharedev auth login` 打印授权链接后必须等用户完成授权。**等待方式一律是事件驱动的后台作业等待**——授权命令本身就是那个后台作业，它退出即授权结束；对话框只在两类兜底场景使用。侧边栏浏览器 tab 只是可选呈现，不影响等待方式。
 
 | 模式 | 适用 | 等待方式 |
 |---|---|---|
-| A 事件驱动等待（默认） | 宿主有后台作业能力（DSH 恒有） | 授权命令以后台作业运行：插件的 `sharedev_profile.login`（返回 `waitMode: "job-completion"` 与 `jobId`；**已 init 未纳管的项目可传 `rootPath`**）或裸 CLI `sharedev auth login`（`run_in_background` + `.auth.log`）。链接与验证码在正文里原样转达给用户；然后用 `job_output {job_id, wait:true}` / `sharedev_job.wait` 或宿主的作业完成通知**等作业自己结束**，结束即执行 `sharedev auth status` 复核：通过 → **自动继续下一步，不弹对话框**；未通过 → 切模式 B。侧边栏 tab（插件内建或 `sharedev_browser {action:"open"}`）开不起来不算失败，只影响用户从哪里打开链接。 |
+| A 事件驱动等待（默认） | 宿主有后台作业能力（DSH 恒有） | 授权命令以后台作业运行：插件的 `sharedev_login`（**已 init 未纳管的项目可传 `rootPath`**，随后 `sharedev_login_wait`）或裸 CLI `sharedev auth login`（`run_in_background` + `.auth.log`）。链接与验证码在正文里原样转达给用户；然后用 `sharedev_login_wait` 或宿主的作业完成通知**等作业自己结束**，结束即执行 `sharedev auth status` 复核：通过 → **自动继续下一步，不弹对话框**；未通过 → 切模式 B。侧边栏 tab（插件内建或 `sharedev_browser {action:"open"}`）开不起来不算失败，只影响用户从哪里打开链接。 |
 | B 对话框等待（兜底） | 宿主无后台作业等待能力；或模式 A 作业已结束但 `sharedev auth status` 复核仍未登录 | 按下文发起对话框，由用户点「已完成授权，继续」 |
 
 两种模式共同的红线：不得在前台静默轮询或空转等待；**授权是否成功只能由 `sharedev auth status` 的输出生效**——作业退出码、tab 已关闭、页面看起来登录了都不算证据；不得谎称已登录。
@@ -105,10 +111,10 @@
 ### 模式 A：事件驱动等待（默认）
 
 1. 发起前先终止已存在的旧 `sharedev auth login` 进程，避免多个 device flow 互相干扰（重新发起后旧验证码作废）。
-2. **发起**：优先用插件的登录入口——`sharedev_profile.login {profile:"<profile>", waitMs: 12000}`；项目已 init 但尚未纳管（注册表里还没有这个 profile）时，改传 `sharedev_profile.login {rootPath:"<enterpriseRoot>", waitMs: 12000}`（临时构建授权对象，不写注册表，纳管仍是 adopt 的事）。它已内建"后台跑 CLI + 解析链接与验证码 + 尝试开侧边栏 tab + 结束后自动关 tab"。返回值中 `login.url` / `login.code` 是要转达给用户的关键数据，`jobId` + `waitMode: "job-completion"` 说明该怎么等。
+2. **发起**：优先用插件的登录入口——`sharedev_login {profile:"<profile>"}`；项目已 init 但尚未纳管（注册表里还没有这个 profile）时，改传 `sharedev_login {rootPath:"<enterpriseRoot>"}`。它立即在后台跑 CLI、解析链接与验证码、并用外部无痕浏览器打开授权页；返回值中 `login.url` / `login.code` 是要转达给用户的关键数据。
    - 只有插件不存在时才自己跑 CLI：后台命令 + 输出重定向到 `<enterpriseRoot>/.auth.log`；拿到链接后可补一次 `sharedev_browser {action:"open", url, code, domain}` 把授权页交给右侧栏（返回 `ok:false`/`via` 非 `opened` 不算失败，链接已在正文转达）。
 3. **转达**：链接与验证码用正文原样给出（这是数据不是提问），附安全提示与 open.fxiaoke.com 死循环的绕行步骤（见下）。
-4. **等待**：`job_output {job_id, wait:true, timeout_ms:…}`（或 `sharedev_job.wait`）等作业结束；作业结束就是"用户已在浏览器完成（或放弃）授权"的事件。不得 `sleep` 轮询，不得因 tab 状态改弹对话框。
+4. **等待**：拿到登录返回后立即调用 `sharedev_login_wait {rootPath, timeoutMs: 240000}`；该调用在插件侧长等待授权进程结束，未完成时返回 `continueWaiting:true`，可在同一进程上继续等待。不得 `sleep` 轮询，不得因 tab 状态改弹对话框。
 5. 作业结束后在 `<enterpriseRoot>` 执行 `sharedev auth status`：
    - 已登录 → 把输出原样回显给用户，说明"授权已完成，侧边栏授权页（若开过）已由插件关闭"，直接继续 Step 5，**不需要再向用户确认**（这一步等价于模式 B 中用户选「已完成授权，继续」）。
    - 仍未登录，或作业超时（`endedBy: timeout`）→ 切模式 B：把失败原因与最新链接、验证码写进对话框 5 再等待。
@@ -141,7 +147,7 @@
 
 **连续失败处理**：用户连续 3 轮"重新获取验证码"仍未完成授权 → 终止流程，输出终止报告并说明可能的网络/权限原因（如 `EACCES ... session.lock`）。
 
-**降级**：宿主确认没有提问对话框工具时，按「NotifyUser 变通」以问答清单方式等待授权完成，视为本对话框的等效通道，报告一中注明。模式 A 成立时优先模式 A，不必先走一轮对话框。
+**兜底**：宿主无法使用后台作业等待时，用原生 `request_user_input` 把授权链接、验证码和完成方式写入等待卡片，等待用户回复，报告一中注明。模式 A 成立时优先模式 A，不必先走一轮对话框。
 
 **报告一**：Step 4 说明里必须写明用的是哪种等待模式（`事件驱动作业等待` 或 `对话框等待`）、侧边栏 tab 是否成功打开（可选呈现，如实记录），以及 `sharedev auth status` 的实测结论；不得把模式 A 的自动继续写成"用户已确认"。
 

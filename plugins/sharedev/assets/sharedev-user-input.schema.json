@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ShareDev NotifyUser card",
+  "type": "object",
+  "required": ["type", "waitMode", "title", "message", "questions", "options", "replyTemplate"],
+  "properties": {
+    "type": { "const": "NotifyUser" },
+    "waitMode": { "const": "user-reply" },
+    "title": { "type": "string", "minLength": 1 },
+    "message": { "type": "string", "minLength": 1 },
+    "questions": { "type": "array", "items": { "type": "object" } },
+    "options": { "type": "array", "items": { "type": "string" } },
+    "replyTemplate": { "type": "string", "minLength": 1 }
+  },
+  "additionalProperties": false
+}

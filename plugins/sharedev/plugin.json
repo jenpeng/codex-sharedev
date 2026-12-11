@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "sharedev",
-  "version": "1.2.0",
+  "version": "1.2.8",
   "description": "ShareDev (纷享销客 CRM) 多租户环境总览、设备码登录、kit 同步与建库建链。",
   "author": {
     "name": "jenpeng"

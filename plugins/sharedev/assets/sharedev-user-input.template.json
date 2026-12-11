@@ -1,0 +1,10 @@
+{
+  "$schema": "./sharedev-user-input.schema.json",
+  "type": "NotifyUser",
+  "waitMode": "user-reply",
+  "title": "",
+  "message": "",
+  "questions": [],
+  "options": [],
+  "replyTemplate": ""
+}
