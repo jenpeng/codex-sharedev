@@ -456,7 +456,7 @@ export function tail(text, limit = 4000) {
 
 /** Skill names present in the store's kit region. */
 export function storeSkills(storeRoot, specDir) {
-  const dir = path.join(storeRoot, 'kit', specDir || '.dsh', 'skills')
+  const dir = path.join(storeRoot, 'kit', specDir || '.codex', 'skills')
   if (!existsSync(dir)) return { dir, names: [], missing: true }
   return { dir, names: readdirSafe(dir).sort(), missing: false }
 }

@@ -20,7 +20,7 @@ import { authStatus, installedVersion, latestVersion, specVersion } from './cli.
 
 /** Absolute path of the orchestrator's own preflight script, if installed. */
 export function preflightScript(workspaceRoot, specDir) {
-  const file = path.join(workspaceRoot, specDir || '.dsh', 'skills', 'sharedev-auto', 'scripts', 'preflight.py')
+  const file = path.join(workspaceRoot, specDir || '.codex', 'skills', 'sharedev-auto', 'scripts', 'preflight.py')
   return existsSync(file) ? file : undefined
 }
 
@@ -32,7 +32,7 @@ export function preflightScript(workspaceRoot, specDir) {
  */
 export async function runPreflight(workspaceRoot, specDir) {
   const script = preflightScript(workspaceRoot, specDir)
-  if (!script) return { available: false, exitCode: null, report: null, summary: '未找到 preflight.py（kit 未同步或 spec 目录不是 .dsh）' }
+  if (!script) return { available: false, exitCode: null, report: null, summary: '未找到 preflight.py（kit 未同步或 spec 目录不是 .codex）' }
   const python = findPython()
   if (!python) return { available: false, exitCode: null, report: null, summary: '未找到 python3，无法执行 preflight' }
   const result = await run({ argv: [python, script, '--workspace-root', path.resolve(workspaceRoot)] },
@@ -122,7 +122,7 @@ export function extractPreflight(output) {
  * @returns {Array<{target: string, link: string, want: string, state: string, note: string}>}
  */
 export function requiredLinks(profile, storeRoot, specDir, workspaceRoot) {
-  const dir = specDir || profile.specDir || '.dsh'
+  const dir = specDir || profile.specDir || '.codex'
   const p = storePaths(storeRoot)
   const sd = path.join(profile.rootPath, '.sharedev')
   // The store owns the docs path; it is itself a link to the CLI's fixed global root.
@@ -231,7 +231,7 @@ export function preflightRoot(workspaceRoot, profile) {
  */
 export async function buildStatus(input) {
   const p = storePaths(input.storeRoot)
-  const specDir = input.specDir || '.dsh'
+  const specDir = input.specDir || '.codex'
   const cli = await installedVersion()
   // The CLI package and the spec template are two different artifacts: `sharedev -v`
   // reports 0.0.5-rc.x while `sharedev spec version` reports 1.0.0-rc.x. Reporting only

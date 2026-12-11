@@ -30,7 +30,7 @@ import { buildAdaptedSkillsAggregate, reconcileOneSkillsDir, refreshAllAdaptedSk
  *   commandTimeoutMs: number, loginTimeoutMs: number}} options */
 export function makeActions(options) {
   const storeRoot = expand(options.storeRoot)
-  const specDir = options.specDir || '.dsh'
+  const specDir = options.specDir || '.codex'
   const paths = storePaths(storeRoot)
   ensureStore(storeRoot)
   const state = { authorization: null, browser: null, browserRoutes: null, agents: null, skills: null, skillProvenance: null }
@@ -992,7 +992,7 @@ export function makeActions(options) {
  */
 export function initArgv(input) {
   const argv = ['init', '--yes', '-e', input.ea, '-d', input.domain,
-    '-p', input.projectName, '--agent', agentFor(input.specDir || '.dsh')]
+    '-p', input.projectName, '--agent', agentFor(input.specDir || '.codex')]
   if (input.openApiUrl) argv.push('--open-api-url', input.openApiUrl)
   // On by default: without credentials init skips remote pulls and only records
   // pending-pulls.json; omitting these flags in a non-interactive run would never even
@@ -1108,7 +1108,7 @@ export function credentialKey(profile) {
 }
 
 function expand(value) {
-  if (!value) return path.join(os.homedir(), '.dsh', 'sharedev-store')
+  if (!value) return path.join(os.homedir(), '.codex', 'sharedev-store')
   return value.startsWith('~') ? path.join(os.homedir(), value.replace(/^~\/?/, '')) : path.resolve(value)
 }
 
@@ -1170,7 +1170,7 @@ function probeResources(profile, specDir) {
  */
 function collectDocsReferences(ws, profile, specDir) {
   const root = profile.rootPath
-  const dir = specDir || profile.specDir || '.dsh'
+  const dir = specDir || profile.specDir || '.codex'
   const skillsDir = path.join(root, dir, 'skills')
   const ea = profile.ea || path.basename(root)
   const refPattern = /([A-Za-z0-9_.-]+)\/\.sharedev\/docs\/([^\s`'")\]，。；】》>"']+)/g
@@ -1232,7 +1232,7 @@ function collectDocsReferences(ws, profile, specDir) {
  */
 function doctorAcceptance(ws, profile, specDir) {
   const root = profile.rootPath
-  const dir = specDir || profile.specDir || '.dsh'
+  const dir = specDir || profile.specDir || '.codex'
   const items = []
   const checkRealFile = (rel, required) => {
     const file = path.join(root, rel)

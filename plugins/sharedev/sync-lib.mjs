@@ -52,11 +52,11 @@ writeFileSync(path.join(HERE, 'lib', 'SOURCE.json'), JSON.stringify({
 
 console.log(`✓ 已复制 ${copied} 个模块（源 ${pkgName}@${version}${commit ? ` ${commit}` : ''}；跳过 ${[...SKIP].join(', ')}）`)
 
-// ── assets travel with the plugin ─────────────────────────────────────────────
+// ── plugin-owned skills travel with the plugin ───────────────────────────────
 // These are the five skills the bundle serves from its own directory rather than the kit.
 // Without them the aggregate loses sharedev-init, so the adapter must carry a copy.
 const assetSource = path.join(path.dirname(SOURCE_DIR), 'assets')
-const assetTarget = path.join(HERE, 'assets')
+const assetTarget = path.join(HERE, 'skills')
 let assetFiles = 0
 if (existsSync(assetSource)) {
   const copyTree = (src, dst) => {
@@ -72,21 +72,22 @@ if (existsSync(assetSource)) {
   assetFiles = copyTree(assetSource, assetTarget)
   console.log(`  assets: ${assetFiles} 个文件已随插件打包`)
 } else {
-  console.warn(`⚠ 未找到 ${assetSource}：插件将没有自有技能 assets`)
+  console.warn(`⚠ 未找到 ${assetSource}：插件将没有自有技能 skills/`)
 }
 
-// ── codexify: spec-dir semantics rewrite applied to every copied asset ─────────
-// The bundle's assets speak DSH. The replacements below are the SPEC-DIR facts only.
-// Deliberately NOT touched, because they are host-agnostic physical truths that the
-// copied lib/ still implements:
-//   `.dsh/sharedev/profiles.json`  — the multi-tenant registry (profiles.js REGISTRY_DIR)
-//   `~/.dsh/sharedev-store`        — the store root, shared with the DSH installation
-//   the platform matrix rows and preflight's SPEC_DIRS set — they ENUMERATE every host
+// ── codexify: spec-dir semantics rewrite applied to every copied skill copy ────
+// The bundle's assets speak DSH. The replacements below are the HOST-FACT rules only.
+// `.codex` is this plugin's own physical namespace — the registry, the store root and the
+// workspace skills dir are per-platform (`.dsh` belongs to DSH, never shared), so every
+// mention of those paths is rewritten, not just the spec-dir. The platform-matrix rows and
+// preflight's SPEC_DIRS set are deliberately untouched: they ENUMERATE every host.
 // Each rule asserts its hit count: a silent 0-match would ship DSH text to Codex users,
 // which is exactly how the last two regressions in this port happened.
 const ASSET_RULES = [
   { all: true, old: '`$DSH_SHAREDEV_WORKSPACE_ROOT`', nw: '`$SHAREDEV_WORKSPACE_ROOT`', min: 1 },
   { all: true, old: '`$DSH_SPEC_DIR`（本插件下为 `.dsh`）', nw: '`$SHAREDEV_SPEC_DIR`（本插件下为 `.codex`）', min: 1 },
+  { all: true, old: '.dsh/sharedev/profiles.json', nw: '.codex/sharedev/profiles.json', min: 1 },
+  { all: true, old: '~/.dsh/sharedev-store', nw: '~/.codex/sharedev-store', min: 1 },
   { all: true, old: '/kit/.dsh/skills', nw: '/kit/.codex/skills', min: 1 },
   { file: 'sharedev-init/SKILL.md', old: '当前宿主是 DSH 时直接用 `deepseek`：它的 `skillsDir` 本就是 `.dsh`，项目级安装即落到 `<workspaceRoot>/.dsh/skills/`，DSH 按项目级发现根（`<projectRoot>/.dsh/skills`，最高优先级）直接发现，**不需要再额外复制一份**。',
     nw: '本插件（Codex CLI 宿主）用 `codex`：它的 `skillsDir` 本就是 `.codex`，项目级安装即落到 `<workspaceRoot>/.codex/skills/`，Codex 按项目级 `.codex/skills/` 发现技能，**不需要再额外复制一份**。', min: 1 },

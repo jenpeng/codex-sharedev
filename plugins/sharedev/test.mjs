@@ -56,7 +56,7 @@ try {
 
   const list = await rpc('tools/list')
   const names = (list.result?.tools || []).map((t) => t.name)
-  check('tools/list 有 8 个工具', names.length === 8, names.join(','))
+  check('tools/list 有 9 个工具', names.length === 9, names.join(','))
   check('每个工具都有 inputSchema', (list.result.tools || []).every((t) => t.inputSchema?.type === 'object'))
 
   const status = await rpc('tools/call', { name: 'sharedev_status', arguments: {} }, 180000)
@@ -73,6 +73,20 @@ try {
   const gated = await rpc('tools/call', { name: 'sharedev_run', arguments: { args: ['pwc', 'deploy', 'x'] } })
   const gj = JSON.parse(gated.result.content[0].text)
   check('写操作被闸住（未带 confirm）', gj.ok === false && gj.gated === true, gj.error)
+
+  const notify = await rpc('tools/call', {
+    name: 'NotifyUser',
+    arguments: {
+      title: '初始化确认',
+      message: '请选择目标工程',
+      options: ['新建 fktest9965', '复用既有工程', '取消'],
+      questions: [{ id: 'target', question: '初始化目标是哪一个？' }],
+    },
+  })
+  const notifyResult = JSON.parse(notify.result.content[0].text)
+  check('NotifyUser 返回等待模式', notifyResult.ok === true && notifyResult.waitMode === 'user-reply', JSON.stringify(notifyResult))
+  check('NotifyUser 返回当前工作区', notifyResult.workspaceRoot === WORKSPACE, notifyResult.workspaceRoot)
+  check('NotifyUser 返回卡片与回复模板', Boolean(notifyResult.cardPath && notifyResult.notifyUser?.payload?.replyTemplate), JSON.stringify(notifyResult.cardPath))
 
   const unknown = await rpc('tools/call', { name: 'nope', arguments: {} })
   check('未知工具被拒', unknown.error?.code === -32602, JSON.stringify(unknown.error))

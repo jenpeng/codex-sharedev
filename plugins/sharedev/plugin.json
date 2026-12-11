@@ -1,0 +1,36 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "sharedev",
+  "version": "1.2.0",
+  "description": "ShareDev (纷享销客 CRM) 多租户环境总览、设备码登录、kit 同步与建库建链。",
+  "author": {
+    "name": "jenpeng"
+  },
+  "license": "MIT",
+  "keywords": [
+    "sharedev",
+    "fxiaoke",
+    "crm",
+    "multi-tenant",
+    "devops"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "ShareDev",
+        "shortDescription": "多租户 ShareDev 环境与配置开发",
+        "longDescription": "把 82 个 ShareDev 技能、specs、文档与按租户分键的对象元数据集中到一个公共库，各租户项目以软链指向它；提供环境总览、租户切换、设备码登录、kit 同步与完整建库建链能力。",
+        "developerName": "jenpeng",
+        "category": "Developer Tools",
+        "capabilities": [],
+        "defaultPrompt": [
+          "检查 ShareDev 环境",
+          "同步公共库并修复软链"
+        ],
+        "websiteURL": "https://github.com/jenpeng/codex-sharedev",
+        "logo": "./assets/logo.png",
+        "composerIcon": "./assets/logo.png"
+      }
+    }
+  }
+}

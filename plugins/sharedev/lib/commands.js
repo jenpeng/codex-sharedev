@@ -27,7 +27,7 @@ export async function runCommand(input) {
   const ok = (text) => ({ kind: 'success', text })
   const fail = (text) => ({ kind: 'error', text })
 
-  if (facts.registryError) return fail(`租户注册表异常：${facts.registryError}\n文件：${path.join(ws, '.dsh', 'sharedev', 'profiles.json')}`)
+  if (facts.registryError) return fail(`租户注册表异常：${facts.registryError}\n文件：${path.join(ws, '.codex', 'sharedev', 'profiles.json')}`)
 
   switch (verb) {
     case 'help':

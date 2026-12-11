@@ -20,17 +20,15 @@
  * @module codex-sharedev/server
  */
 import readline from 'node:readline'
-import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-
 import { buildStatus, statusLine } from './lib/audit.js'
-import { readRegistry, activeProfileOf, setActiveProfile } from './lib/profiles.js'
+import { readRegistry, activeProfileOf, setActiveProfile, registryPath } from './lib/profiles.js'
 import { cli } from './lib/cli.js'
+import { defaultStoreRoot } from './lib/store.js'
 import { setupLinks, syncFull, inspectEnvironment } from './capabilities.mjs'
 
-const WORKSPACE = process.env.SHAREDEV_WORKSPACE_ROOT || process.cwd()
-const STORE = process.env.SHAREDEV_STORE_ROOT || path.join(os.homedir(), '.dsh', 'sharedev-store')
+const WORKSPACE = process.env.SHAREDEV_WORKSPACE_ROOT || ''
+const STORE = process.env.SHAREDEV_STORE_ROOT || defaultStoreRoot()
 // '.codex', not the DSH plugin's '.dsh': requiredLinks/syncKit take this as the tenant
 // spec dir, agentFor() maps it to `sharedev spec init --agent codex`, and the store keeps a
 // per-agent region (kit/.codex) that never collides with the DSH side's kit/.dsh. The docs in
@@ -55,6 +53,17 @@ const looksWrite = (args) => (args || []).slice(0, 2).some(
 
 const PROFILE_NOT_FOUND = 'profile_not_found'
 
+function requireWorkspace() {
+  if (!WORKSPACE) {
+    return {
+      ok: false,
+      error: 'SHAREDEV_WORKSPACE_ROOT 未设置。请在 Codex 的 sharedev MCP 配置中传入当前会话工作区，插件不会扫描或猜测其它项目。',
+      code: 'workspace_root_missing',
+    }
+  }
+  return { ok: true, workspaceRoot: path.resolve(WORKSPACE) }
+}
+
 function registry() {
   try {
     const raw = readRegistry(WORKSPACE)
@@ -68,6 +77,8 @@ function registry() {
 
 const tools = {
   async sharedev_status() {
+    const ws = requireWorkspace()
+    if (!ws.ok) return ws
     const reg = registry()
     const status = await buildStatus({
       workspaceRoot: WORKSPACE,
@@ -80,11 +91,15 @@ const tools = {
   },
 
   async sharedev_profiles() {
+    const ws = requireWorkspace()
+    if (!ws.ok) return ws
     const reg = registry()
     return { active: reg.active, profiles: reg.list.map((p) => ({ name: p.name, ea: p.enterpriseEA, domain: p.domain, root: p.rootPath })), error: reg.error }
   },
 
   async sharedev_profile_use({ name }) {
+    const ws = requireWorkspace()
+    if (!ws.ok) return ws
     const reg = registry()
     if (!reg.list.some((p) => p.name === name)) return { ok: false, error: PROFILE_NOT_FOUND, known: reg.list.map((p) => p.name) }
     setActiveProfile(WORKSPACE, name)
@@ -97,6 +112,8 @@ const tools = {
    * external-browser module. The caller still has to complete it in a browser.
    */
   async sharedev_login({ profile, waitMs } = {}) {
+    const ws = requireWorkspace()
+    if (!ws.ok) return ws
     const { authLogin } = await import('./lib/cli.js')
     const reg = registry()
     const target = profile || reg.active
@@ -111,6 +128,8 @@ const tools = {
    * links in the plugin's own order.
    */
   async sharedev_sync({ targets } = {}) {
+    const ws = requireWorkspace()
+    if (!ws.ok) return ws
     const reg = registry()
     const report = await syncFull({ workspaceRoot: WORKSPACE, storeRoot: STORE, specDir: SPEC_DIR, profiles: reg.list })
     const listed = Array.isArray(targets) && targets.length ? targets : ['kit']
@@ -122,6 +141,8 @@ const tools = {
 
   /** Build the store skeleton and every link the registered profiles need. Idempotent. */
   async sharedev_setup({ force } = {}) {
+    const ws = requireWorkspace()
+    if (!ws.ok) return ws
     const reg = registry()
     if (!reg.list.length) return { ok: false, error: '没有已登记租户；先在租户目录跑 sharedev init，或用 sharedev_run 执行登记' }
     const made = setupLinks({ workspaceRoot: WORKSPACE, storeRoot: STORE, specDir: SPEC_DIR, profiles: reg.list, force: force === true })
@@ -130,18 +151,54 @@ const tools = {
 
   /** Read-only: is the environment actually built — store, aggregate, and every link resolving? */
   async sharedev_env() {
+    const ws = requireWorkspace()
+    if (!ws.ok) return ws
     const reg = registry()
     return inspectEnvironment({ workspaceRoot: WORKSPACE, storeRoot: STORE, specDir: SPEC_DIR, profiles: reg.list })
   },
 
   /** Pass-through to the sharedev CLI, with the write gate. */
   async sharedev_run({ args, confirm, cwd }) {
+    const ws = requireWorkspace()
+    if (!ws.ok) return ws
     if (!Array.isArray(args) || args.some((a) => typeof a !== 'string')) return { ok: false, error: 'args 必须是字符串数组' }
     if (looksWrite(args) && confirm !== true) {
       return { ok: false, gated: true, error: `这是写操作（sharedev ${args.join(' ')}）。确认后再带 confirm:true 调用。` }
     }
     const result = await cli(args, { cwd: cwd || WORKSPACE, timeoutMs: 240000 })
     return { ok: result.code === 0, exitCode: result.code, out: String(result.out || '').slice(-8000) }
+  },
+
+  async NotifyUser({ title, message, options = [], questions = [] } = {}) {
+    const ws = requireWorkspace()
+    if (!ws.ok) return ws
+    if (!title || !message) return { ok: false, error: 'title 和 message 都是必填' }
+    if (!Array.isArray(options) || options.some((item) => typeof item !== 'string')) {
+      return { ok: false, error: 'options 必须是字符串数组' }
+    }
+    if (!Array.isArray(questions) || questions.some((item) => item == null || typeof item !== 'object')) {
+      return { ok: false, error: 'questions 必须是对象数组' }
+    }
+    const template = options.length
+      ? `${title}\n\n${message}\n\n请回复选项编号或文本；自定义输入请直接写明。\n${options.map((item, index) => `${index + 1}. ${item}`).join('\n')}`
+      : `${title}\n\n${message}\n\n请按问题编号回复。`
+    const card = {
+      type: 'NotifyUser',
+      waitMode: 'user-reply',
+      title,
+      message,
+      questions,
+      options,
+      replyTemplate: template,
+    }
+    return {
+      ok: true,
+      waitMode: 'user-reply',
+      workspaceRoot: ws.workspaceRoot,
+      cardPath: path.join(ws.workspaceRoot, '.sharedev-user-input.json'),
+      card,
+      notifyUser: { payload: { title, message, cardPath: path.join(ws.workspaceRoot, '.sharedev-user-input.json'), replyTemplate: template } },
+    }
   },
 }
 
@@ -162,6 +219,21 @@ const TOOL_DEFS = [
   { name: 'sharedev_setup', description: '建公共库骨架并为已登记租户建立软链（幂等）。force:true 才替换真实目录。', inputSchema: { type: 'object', properties: { force: { type: 'boolean' } }, additionalProperties: false } },
   { name: 'sharedev_env', description: '只读体检：库是否存在、聚合目录是否在位、每个租户链接是否指向正确。', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
   { name: 'sharedev_run', description: '执行 sharedev CLI 子命令。写操作需 confirm:true。', inputSchema: { type: 'object', properties: { args: { type: 'array', items: { type: 'string' } }, confirm: { type: 'boolean' }, cwd: { type: 'string' } }, required: ['args'], additionalProperties: false } },
+  {
+    name: 'NotifyUser',
+    description: '统一用户询问/决策卡片。所有技能中的 AskUserQuestion、ask_user_question、request_user_input 都必须转换为本工具，禁止直接写卡片或正文提问。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        message: { type: 'string' },
+        options: { type: 'array', items: { type: 'string' } },
+        questions: { type: 'array', items: { type: 'object' } },
+      },
+      required: ['title', 'message'],
+      additionalProperties: false,
+    },
+  },
 ]
 
 // ── JSON-RPC over stdio ────────────────────────────────────────────────────────
@@ -180,8 +252,8 @@ rl.on('line', async (line) => {
       return reply(id, {
         protocolVersion: params?.protocolVersion || '2024-11-05',
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'sharedev', version: '1.1.0' },
-        instructions: 'ShareDev 多租户环境工具。先看 sharedev_status，再按需要 sync/login。写操作要用户确认。',
+        serverInfo: { name: 'sharedev', version: '1.2.0' },
+        instructions: 'ShareDev 多租户环境工具。先看 sharedev_status，再按需要 sync/login。写操作要用户确认。所有用户询问/决策必须调用 NotifyUser。',
       })
     }
     if (method === 'ping') return reply(id, {})

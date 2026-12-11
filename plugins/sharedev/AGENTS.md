@@ -22,6 +22,16 @@
 - **没有后台作业**。`sharedev_sync` 与 preflight 同步阻塞，工具超时已设为 300 秒。
 - **没有插件自检**（`sharedev_skill.owner` 那类），因为那依赖 DSH 的技能注册表。
 
+## 用户询问与决策的宿主适配
+
+技能文本可能仍写着 `AskUserQuestion`、`ask_user_question` 或 `request_user_input`。在本插件下，
+这些调用一律转换成 `NotifyUser`；不要按原文调用其它平台的问询工具，也不要直接写卡片文件或
+用正文裸提问。
+
+`NotifyUser` 只接受当前工作区；返回 `waitMode: "user-reply"`、卡片路径和 payload 后，必须暂停执行
+等待用户回复，再用回复文本解析选项。若返回 `workspace_root_missing`，
+先要求宿主注入 `SHAREDEV_WORKSPACE_ROOT`，不要扫描其它项目。
+
 ## 输出习惯
 
 说结论和证据。不确定就说不确定，并指出缺哪份证据。发现自己的判断错了，先纠正再继续——

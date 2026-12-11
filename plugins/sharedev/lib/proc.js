@@ -139,9 +139,21 @@ function shebangNeedsNode(file) {
  * @returns {{argv: string[]} | {error: string}}
  */
 export function buildArgv(bin, args, hints = {}) {
-  const absolute = bin.includes('/') ? bin : undefined
+  const isWindows = process.platform === 'win32'
+  const absolute = bin.includes('/') || bin.includes('\\') ? bin : undefined
   const target = absolute || onPath(bin)
   if (target) {
+    if (isWindows && /\.cmd$/i.test(target)) {
+      // Node ≥20 refuses to spawn `.cmd`/`.bat` without a shell (CVE-2024-27980 batch
+      // argument injection), and `shell: true` would re-quote every argument. npm's global
+      // `sharedev.cmd` is only a shim for `node <pkg>/bin/cli.mjs`, so launching that entry
+      // through node directly is both safe and exactly equivalent.
+      const entry = hints.entry ?? cliEntryForShim(target)
+      if (entry && existsSync(entry)) {
+        const node = findNodeExecutable()
+        if (node) return { argv: [node, entry, ...args] }
+      }
+    }
     if (shebangNeedsNode(target)) {
       const node = findNodeExecutable()
       if (node) return { argv: [node, target, ...args] }
@@ -162,6 +174,11 @@ function onPath(command) {
     if (existsSync(candidate)) return candidate
   }
   return undefined
+}
+
+/** Explicit override for the ESM entry a global npm `.cmd` shim wraps. */
+function cliEntryForShim(shimPath) {
+  return process.env.SHAREDEV_CLI_ENTRY || undefined
 }
 
 /** Quick reachability probe used before falling back to an ESM entry. */

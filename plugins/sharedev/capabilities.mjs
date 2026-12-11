@@ -10,10 +10,11 @@
  *             → buildAdaptedSkillsAggregate → reconcile every required link
  *
  * One thing cannot be ported: the plugin's `assetRoot` is its OWN bundle directory, holding the
- * five skills it owns (sharedev-init plus four adapted copies). A Codex process has no bundle.
- * We therefore look for the sibling `dsh-sharedev/assets` and use it when present; when it is
- * not, the aggregate is built straight from the kit (no adapted headers) and the result SAYS so
- * instead of pretending the adaptation happened.
+ * five skills it owns (sharedev-init plus four adapted copies). Under Agent Plugins 1.0 that
+ * directory is the plugin's portable `skills/` root — the same copies Codex discovers as plugin
+ * skills and the aggregate links into a tenant. When it is missing, the aggregate is built
+ * straight from the kit (no adapted headers) and the result SAYS so instead of pretending the
+ * adaptation happened.
  */
 import { existsSync } from 'node:fs'
 import path from 'node:path'
@@ -36,21 +37,26 @@ export const OWNED_SKILLS = [
 ]
 
 /**
- * Where the bundle's assets live, when this adapter sits next to the checkout it was built from.
+ * Where the plugin's own skill copies live: the portable `skills/` root, with the pre-1.0
+ * `assets/` name still accepted so an old cache dir keeps adapting instead of silently
+ * dropping the five owned skills.
  * @param {string} fromDir directory to start searching from
  * @returns {string|null}
  */
 export function findAssetRoot(fromDir) {
   const candidates = [
     process.env.SHAREDEV_ASSET_ROOT,
-    // The plugin's OWN assets, filled by sync-lib.mjs from the bundle it was built from.
+    // The plugin's OWN skill copies, filled by sync-lib.mjs from the bundle it was built from.
     // Probing for a sibling `dsh-sharedev` checkout was wrong twice over: an install from
     // GitHub has no such neighbour, and after the marketplace restructure the dev tree fell
     // outside these depths too — the probe returned null and the five plugin-owned skills
     // (sharedev-init among them) silently never entered the aggregate.
+    path.join(fromDir, 'skills'),
     path.join(fromDir, 'assets'),
   ].filter(Boolean)
-  return candidates.find((dir) => existsSync(dir)) || null
+  return candidates.find((dir) => existsSync(path.join(dir, 'sharedev-init')))
+    || candidates.find((dir) => existsSync(dir))
+    || null
 }
 
 /**
@@ -115,7 +121,7 @@ export async function syncFull(input) {
     report.adapted = { ok: refresh.ok, assetRoot, failed: refresh.failed || [] }
     if (!refresh.ok) report.warnings.push(`技能适配部分失败：${JSON.stringify(refresh.failed || refresh.error)}`)
   } else {
-    report.adapted = { ok: true, assetRoot: null, note: '未找到插件 assets，聚合直接从 kit 构建（无适配头，功能不受影响）' }
+    report.adapted = { ok: true, assetRoot: null, note: '未找到插件自有 skills，聚合直接从 kit 构建（无适配头，功能不受影响）' }
   }
 
   const built = buildAdaptedSkillsAggregate({

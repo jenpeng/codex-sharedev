@@ -6,10 +6,10 @@
   "plugins": [
     {
       "name": "sharedev",
-      "category": "tools",
+      "category": "Developer Tools",
       "source": {
         "source": "local",
-        "path": "plugins/sharedev"
+        "path": "./plugins/sharedev"
       },
       "interface": {
         "displayName": "ShareDev",

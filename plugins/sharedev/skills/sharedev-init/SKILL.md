@@ -304,7 +304,7 @@ sharedev spec init
 0. **先保证公共库里有 kit**：`sharedev_store.status` 或 `<storeRoot>/kit/version.json` 缺失时先执行 `sharedev_store.sync {targets:["kit"]}`。否则 `link` 只会报 `skipped: 公共库内还没有 …`，一条链也建不起来。
 1. **纳管**：`sharedev_profile.adopt {rootPath:"<enterpriseRoot>", profile:"<PROJECT_NAME>"}`
    - adopt 自带一次 `link(force:false)`：与公共库**字节一致**的目录（`identical`）会被自动换成软链；字节级有差异或真实定制的目录只报告冲突，不动文件。
-   - 纳管同时把租户写进 `<workspaceRoot>/.dsh/sharedev/profiles.json`——这是多租户管理的登记动作，`/sd status`、`/sd login`、`/sd use`、`$DSH_ENTERPRISE_ROOT` 都以它为准。没有这一步，插件等于没接管本项目。
+   - 纳管同时把租户写进 `<workspaceRoot>/.codex/sharedev/profiles.json`——这是多租户管理的登记动作，`/sd status`、`/sd login`、`/sd use`、`$DSH_ENTERPRISE_ROOT` 都以它为准。没有这一步，插件等于没接管本项目。
    - 用 `sharedev_profile.add` 新建项目时已内建 adopt，不必再调 adopt。
 2. **收敛冲突（分两档，不要一律问用户）**：adopt/doctor 报告的 `conflicts` 先看 `state`：
    - **`state === 'identical'`（autoConvergent：名字与大小一致）**：这类目录是两次生成的产物（典型如两次元数据拉取仅表格行排序不同），**直接带 `sharedev_store.link {force:true}` 重调完成转换，不弹对话框**——迁移永不丢数据：原件自动移入 `<storeRoot>/.trash/` 留底，可随时找回。（2026-12 修复：此前 link 对字节级差异分支忽略 force，`force:true` 会被静默吞掉并永远回到同一冲突。）
@@ -353,12 +353,12 @@ rsync -a <enterpriseRoot>/<spec-dir>/skills/ ~/<spec-dir>/skills/
 
 ## 多租户项目管理（初始化的收尾，强制）
 
-本技能产出的不只是一个项目目录，而是把该租户**登记进工作区的多租户注册表** `<workspaceRoot>/.dsh/sharedev/profiles.json`。没有这一步，`/sd status`、`/sd login`、`/sd use`、`$DSH_ENTERPRISE_ROOT` 全部看不到这个项目，同一工作区里的第二个租户也无从切换——这会被当成"初始化后不支持多租户"。
+本技能产出的不只是一个项目目录，而是把该租户**登记进工作区的多租户注册表** `<workspaceRoot>/.codex/sharedev/profiles.json`。没有这一步，`/sd status`、`/sd login`、`/sd use`、`$DSH_ENTERPRISE_ROOT` 全部看不到这个项目，同一工作区里的第二个租户也无从切换——这会被当成"初始化后不支持多租户"。
 
 1. **登记动作**：装有 ShareDev 插件时由 Step 6.5 的 `sharedev_profile.adopt`（或建项目时用 `sharedev_profile.add`，它内部已 adopt）完成，禁止只跑裸 `sharedev init` 就收工。
 2. **验证登记**：`sharedev_profile.list` 必须返回本租户且带 `ea` / `domain` / `root`；报告一 Step 10 里写明"已登记租户 N 个，活跃 = <name>"。
 3. **一个工作区多个租户**：后续新增用 `sharedev_profile.add`（新目录 + 新 EA）或 `sharedev_profile.adopt`（纳管已有目录）；切换用 `sharedev_profile.switch` / `/sd use <profile>`，只改注册表里的一行，不重启插件、不动任何令牌。每个项目的 `.sharedev/session.json` 各自持有本租户令牌，互不覆盖。
-4. **共享部分只存一份**：同一工作区内多个租户的 `<spec-dir>/skills` 与 `<spec-dir>/specs` 都软链到同一个公共库（`~/.dsh/sharedev-store/kit/<spec-dir>/…`），刷新公共库即全体生效；按租户分键的是 `store/dev-metadata/<profile>`。
+4. **共享部分只存一份**：同一工作区内多个租户的 `<spec-dir>/skills` 与 `<spec-dir>/specs` 都软链到同一个公共库（`~/.codex/sharedev-store/kit/<spec-dir>/…`），刷新公共库即全体生效；按租户分键的是 `store/dev-metadata/<profile>`。
 5. **没有插件时**（Trae / Claude Code / Codex 等宿主）：不存在注册表概念，按原 Step 7/8 复制路径执行，并在报告中说明"未纳管，技能与 specs 为实体拷贝，升级 kit 后需重跑 Step 7/8 刷新"。
 
 ### Step 10: 最终目录校验

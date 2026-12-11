@@ -35,7 +35,7 @@ export const SPEC_DIRS = {
 const KEY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 
 /** @returns {string} */
-export const defaultStoreRoot = () => path.join(homedir(), '.dsh', 'sharedev-store')
+export const defaultStoreRoot = () => path.join(homedir(), '.codex', 'sharedev-store')
 
 /** @param {string} storeRoot @returns {object} every store region, with key helpers */
 export function storePaths(storeRoot) {
@@ -44,16 +44,16 @@ export function storePaths(storeRoot) {
   return {
     root,
     kit,
-    kitPlatform: (specDir) => path.join(kit, specDir || '.dsh'),
-    kitSkills: (specDir) => path.join(kit, specDir || '.dsh', 'skills'),
+    kitPlatform: (specDir) => path.join(kit, specDir || '.codex'),
+    kitSkills: (specDir) => path.join(kit, specDir || '.codex', 'skills'),
     /**
      * The aggregated skills dir the project links to: every entry is a per-skill symlink to
      * `kitSkills` EXCEPT plugin-owned skills (sharedev-auto), which point to the bundle's
      * adapted assets. Keeping `.dsh/skills` a single symlink to this dir preserves the
      * whole-dir-link model while ensuring the served sharedev-auto is the adapted one.
      */
-    kitSkillsAggregated: (specDir) => path.join(kit, specDir || '.dsh', 'skills-adapted'),
-    kitSpecs: (specDir) => path.join(kit, specDir || '.dsh', 'specs'),
+    kitSkillsAggregated: (specDir) => path.join(kit, specDir || '.codex', 'skills-adapted'),
+    kitSpecs: (specDir) => path.join(kit, specDir || '.codex', 'specs'),
     versionFile: path.join(kit, 'version.json'),
     /**
      * Product docs. `sharedev docs download` takes no target path and always writes the

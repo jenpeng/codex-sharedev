@@ -18,7 +18,7 @@ import path from 'node:path'
 import { SPEC_DIRS, assertKey, inspectPath } from './store.js'
 
 /** Directory name of the per-workspace registry. */
-const REGISTRY_DIR = path.join('.dsh', 'sharedev')
+const REGISTRY_DIR = path.join('.codex', 'sharedev')
 const REGISTRY_FILE = 'profiles.json'
 
 /** @param {string} workspaceRoot @returns {string} */
@@ -180,8 +180,8 @@ export function profileHealth(workspaceRoot, profile, storePathsValue) {
     session: existsSync(sessionFile) ? 'file' : 'missing',
     docs: inspectPath(path.join(sd, 'docs')),
     devMetadata: inspectPath(path.join(sd, 'dev-metadata')),
-    skills: inspectPath(path.join(profile.rootPath, profile.specDir || '.dsh', 'skills')),
-    workspaceSkills: inspectPath(path.join(workspaceRoot, '.dsh', 'skills')),
+    skills: inspectPath(path.join(profile.rootPath, profile.specDir || '.codex', 'skills')),
+    workspaceSkills: inspectPath(path.join(workspaceRoot, '.codex', 'skills')),
     storeKey: inspectPath(storePathsValue.metadata(profile.key || profile.name)),
   }
 }

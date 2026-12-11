@@ -13,7 +13,10 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, readFileSync
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { storePaths, readKitVersion } from './lib/store.js'
+import { storePaths, readKitVersion, defaultStoreRoot } from './lib/store.js'
+import { extendedPath, winBinDirs } from './lib/proc.js'
+import { findPython } from './lib/audit.js'
+import { registryPath } from './lib/profiles.js'
 import { setupLinks, syncFull, inspectEnvironment, findAssetRoot } from './capabilities.mjs'
 
 let failures = 0
@@ -104,12 +107,12 @@ function fakeSync(populate) {
   const found = findAssetRoot(path.resolve('.'))
   // `found === null || existsSync(found)` could never fail: a null probe — the exact bug
   // this port is meant to avoid — sailed through it. Demand a real dir holding the owned skills.
-  check('assetRoot 解析到插件自带 assets', Boolean(found) && existsSync(path.join(found, 'sharedev-init')), String(found))
+  check('assetRoot 解析到插件自带 skills', Boolean(found) && path.basename(found) === 'skills' && existsSync(path.join(found, 'sharedev-init')), String(found))
   const report = await syncFull({
     workspaceRoot: WS, storeRoot: STORE, specDir: SPEC, profiles,
     assetRoot: null, syncKitImpl: fakeSync(['sharedev-field']),
   })
-  check('无 assets 时明确标注而非假装适配', report.adapted?.assetRoot === null && Boolean(report.adapted?.note), JSON.stringify(report.adapted))
+  check('无自有 skills 时明确标注而非假装适配', report.adapted?.assetRoot === null && Boolean(report.adapted?.note), JSON.stringify(report.adapted))
 }
 
 // ── 6. inspectEnvironment reads the truth ─────────────────────────────────────
@@ -128,6 +131,28 @@ function fakeSync(populate) {
   })
   check('同步失败时短路并说明', report.kit?.ok === false && report.warnings.length > 0, JSON.stringify(report.warnings))
   check('同步失败时未写版本', readKitVersion(STORE)?.version === '9.9.9', JSON.stringify(readKitVersion(STORE)))
+}
+
+// ── 8. cross-platform invariants (asserted without needing a Windows box) ──────
+{
+  // The registry and the store root are per-platform namespaces now: they must never point
+  // back into the DSH side's `.dsh`, and every spec-dir fallback must be `.codex`.
+  check('注册表物理路径在 .codex 命名空间', registryPath('/tmp').includes(path.join('.codex', 'sharedev', 'profiles.json')), registryPath('/tmp'))
+  check('store 根在 .codex 命名空间', defaultStoreRoot().includes(path.join('.codex', 'sharedev-store')), defaultStoreRoot())
+
+  // Windows: npm's global `sharedev.cmd` cannot be spawned without a shell, so the shim
+  // must be routed through the package's ESM entry. Assert the branch resolves a candidate
+  // rather than a shell string, using an injected fake FS via env-free path probing.
+  const winDirs = winBinDirs({ APPDATA: '/tmp/fake-appdata' }, '/fake/node.exe')
+  check('winBinDirs 收敛 npm shim 目录', winDirs.includes(path.join('/tmp/fake-appdata', 'npm')), JSON.stringify(winDirs))
+  const posixDirs = extendedPath().split(path.delimiter)
+  check('PATH 含节点安装根', posixDirs.some((d) => d.includes('.nvm') || d === '/usr/local/bin'), posixDirs.slice(0, 3).join(','))
+
+  // python: the Windows branch must NOT return a POSIX absolute path.
+  const py = findPython({ platform: 'win32', exists: () => false, pathDirs: ['/tmp'] })
+  check('Windows python 回退为裸名', py === 'python', py)
+  const pyFound = findPython({ platform: 'win32', exists: (p) => p === path.join('/tmp', 'python.exe'), pathDirs: ['/tmp'] })
+  check('Windows python 探测 python.exe', pyFound === path.join('/tmp', 'python.exe'), pyFound)
 }
 
 for (const c of checks) console.log(`  ${c.ok ? 'ok  ' : 'FAIL'} ${c.name}${c.detail ? ` — ${String(c.detail).slice(0, 120)}` : ''}`)
