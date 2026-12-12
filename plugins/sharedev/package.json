@@ -1,6 +1,6 @@
 {
   "name": "codex-sharedev",
-  "version": "1.3.3",
+  "version": "1.3.6",
   "private": true,
   "type": "module",
   "description": "ShareDev MCP adapter for OpenAI Codex CLI",

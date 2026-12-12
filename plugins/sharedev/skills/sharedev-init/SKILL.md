@@ -1,6 +1,6 @@
 ---
 name: sharedev-init
-description: APL 开发环境自动化准备和项目初始化技能。每次初始化都必须先通过宿主原生 request_user_input 发送完整参数确认卡片并等待用户回复；确认后按官方域名、EA 同名项目和 Web 授权登录默认执行。网页授权一律按事件驱动的后台作业等待（授权命令即后台作业，作业结束即授权结束，auth status 复核通过后自动继续），侧边栏浏览器 tab 只是可选呈现，仅无后台作业能力或复核未登录时才回落对话框等待（明确告知流程暂停、待办动作与结果反馈），两者都禁止静默轮询；目标平台取 sharedev CLI 的 SUPPORTED_AGENTS 值（含 DSH 对应的 deepseek），区分交互式和非交互式执行模式。
+description: Prepare and initialize a ShareCRM ShareDev APL/PWC development environment. Every run must first show a full parameter confirmation card with the host-native request_user_input and wait for the user; after confirmation, use the official domain, EA-named project, and Web authorization login by default. Web authorization always uses event-driven background-job waiting: the login command is the job, and the workflow continues after auth status verifies success. Browser tabs are optional presentation only; fall back to a confirmation card only when background waiting is unavailable or auth status still fails. Determine the target platform from `sharedev CLI SUPPORTED_AGENTS` (including `deepseek` for DSH) and distinguish interactive from non-interactive execution modes.
 ---
 <!-- sharedev:request-user-input -->
 > **ShareDev/Codex 统一确认规则（插件自动注入，优先级高于下文）**

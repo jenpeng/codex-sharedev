@@ -1,6 +1,6 @@
 ---
 name: sharedev-mock-data
-description: 为对象生成并发布 APL 样例数据，默认复用两个通用 Mock 函数（MockDataGenerator 与 MockDataCleaner），靠 base64 JSON 参数区分对象，结果落 mock_data 记录文件，含元数据取证、数据校验、分片与删除回查。当用户要求造样例数据、造测试数据、批量造某对象记录、清理 mock 数据时使用。不用于业务功能开发、对象字段配置或真实业务数据写入。
+description: Generate and publish APL sample data for ShareCRM ShareDev objects. By default it reuses two shared mock functions (MockDataGenerator and MockDataCleaner), distinguishes objects with base64 JSON parameters, writes mock_data records, and includes metadata evidence, data validation, batching, and deletion verification. Use when the user asks to create sample data, test data, bulk records for an object, or clean mock data. Do not use for business feature development, object field configuration, or real business data writes.
 ---
 <!-- sharedev:request-user-input -->
 > **ShareDev/Codex 统一确认规则（插件自动注入，优先级高于下文）**

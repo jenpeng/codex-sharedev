@@ -1,6 +1,6 @@
 ---
 name: sharedev-config-package-export
-description: 默认全量拉取当前项目服务端配置（自定义 + 预置/标准对象及其字段/布局/按钮/规则/流程/APL/PWC/数据权限），生成可交付的配置包（tenant-config + APL + PWC + manifest）。用户提到导出配置、拉取对象全部配置、配置快照、打包配置、生成配置包、从源环境取包、导出数据权限/共享规则/团队角色/角色定义与成员时使用。不用于安装配置包（走 sharedev-config-package-migrate）、不用于 BI 和 OneFlow、也不用于单域配置的增改。
+description: Export the full server-side configuration of the current ShareCRM ShareDev project into a deliverable package (tenant-config + APL + PWC + manifest). By default it pulls custom and standard objects with fields, layouts, buttons, rules, flows, APL/PWC resources, and data authorization. Use when the user asks to export configuration, snapshot all configuration, package configuration, pull configuration from a source environment, or export data permissions, sharing rules, team roles, role definitions, and members. Do not use for installing packages (use sharedev-config-package-migrate), BI/OneFlow, or single-domain configuration changes.
 ---
 <!-- sharedev:request-user-input -->
 > **ShareDev/Codex 统一确认规则（插件自动注入，优先级高于下文）**

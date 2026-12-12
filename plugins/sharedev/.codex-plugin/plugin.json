@@ -1,24 +1,24 @@
 {
   "name": "sharedev",
-  "version": "1.3.3",
-  "description": "ShareDev (纷享销客 CRM) multi-tenant environment: status, profiles, device-flow login, kit sync and preflight.",
+  "version": "1.3.6",
+  "description": "ShareDev (ShareCRM) multi-tenant environment: status, profiles, device-flow login, kit sync and preflight.",
   "keywords": [
     "sharedev",
-    "fxiaoke",
+    "sharecrm",
     "crm",
     "multi-tenant",
     "devops"
   ],
   "interface": {
     "displayName": "ShareDev",
-    "shortDescription": "多租户 ShareDev 环境与配置开发",
-    "longDescription": "把 82 个 ShareDev 技能、specs、文档与按租户分键的对象元数据集中到一个公共库，各租户项目以软链指向它；提供环境总览、租户切换、设备码登录、kit 同步与完整建库建链能力。",
+    "shortDescription": "ShareDev multi-tenant toolkit",
+    "longDescription": "A Codex plugin for ShareCRM ShareDev multi-tenant development. It checks CLI and environment health, manages tenant profiles, starts Web authorization login, syncs the shared kit and skills, repairs links, and provides ShareDev skills for APL/PWC work.\n\n适用于 ShareCRM ShareDev 多租户开发：环境体检、租户切换、网页授权登录、公共库与技能同步、软链修复，以及 APL/PWC 配置开发。",
     "developerName": "jenpeng",
     "category": "Developer Tools",
     "capabilities": [],
     "defaultPrompt": [
-      "检查 ShareDev 环境",
-      "同步公共库并修复软链"
+      "Check ShareDev environment",
+      "Sync the kit and repair links"
     ],
     "websiteURL": "https://github.com/jenpeng/codex-sharedev",
     "logo": "./assets/logo.png",

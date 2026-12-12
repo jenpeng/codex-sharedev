@@ -1,6 +1,6 @@
 ---
 name: sharedev-config-package-migrate
-description: 把 ShareDev 配置包（tenant-config 对象字段规则布局 + apl 函数 + pwc 组件插件 + 流程 + 数据权限）安装到目标租户的迁移编排技能。用户提到配置包、安装包装配、跨环境迁移、tenant-config 导入、字段属性收敛、包体检、迁移数据权限/共享规则组/团队角色/角色定义与成员时使用。不用于从零设计对象（走 sharedev-object）、只读排查同步异常（走 sharedev-erpdss-ops）。
+description: Install a ShareCRM ShareDev configuration package (tenant-config objects, fields, rules, layouts, APL functions, PWC components, flows, and data permissions) into a target tenant. Use when the user asks to install a configuration package, assemble a package, migrate across environments, import tenant-config, converge field attributes, inspect a package, or migrate data permissions, sharing-rule groups, team roles, role definitions, and members. Do not use for designing objects from scratch (use sharedev-object) or read-only synchronization troubleshooting (use sharedev-erpdss-ops).
 ---
 <!-- sharedev:request-user-input -->
 > **ShareDev/Codex 统一确认规则（插件自动注入，优先级高于下文）**

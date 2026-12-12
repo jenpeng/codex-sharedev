@@ -1,7 +1,7 @@
 ---
 
 name: sharedev-auto
-description: 智能编排技能——接收一句话需求或 Word 文档内容，自动分析并调用相关技能链（PWC/APL/Object/Field/Option Set/Record Type/Layout/Scene/Layout Rule/Validation Rule/Mapping Rule/Global Variable/Currency/Tag/Object Import/Object Extension/Button/PaaS App/Custom App/Menu/Main Navigation/Role Management/ERP-DSS 连接器/云星空集成流/ERP Sync Data 咨询排障）完成端到端交付。触发场景：用户提出新功能需求、提供 Word 需求文档、对象配置需求、业务类型配置需求、表单增强需求、布局规则需求、币种汇率配置需求、标签/标签分组配置需求、对象导入配置需求、对象扩展/业务扩展配置需求、主导航配置需求、角色与人员关系配置需求、ERP 接口文档建设连接器、云星空 K3 集成流、ERP Sync Data 使用咨询或同步异常排查、或任何涉及多技能协作的开发任务。
+description: Intelligent orchestration skill for ShareCRM ShareDev. Accepts a one-line request or a Word document, analyzes the requirement, and calls the relevant PWC/APL/Object/Field/Option Set/Record Type/Layout/Scene/Layout Rule/Validation Rule/Mapping Rule/Global Variable/Currency/Tag/Object Import/Object Extension/Button/PaaS App/Custom App/Menu/Main Navigation/Role Management/ERP-DSS connector/Kingdee Cloud (K3Cloud) integration flow/ERP Sync Data troubleshooting chains for end-to-end delivery. Use for new feature requests, Word requirement documents, object and business-type configuration, form/layout rules, currencies, tags, object import and extension, buttons, PaaS apps, custom menus, main navigation, role and personnel relationships, ERP connector documentation, K3Cloud integration flows, ERP Sync Data consulting and incident diagnosis, or any multi-skill ShareDev development task.
 version: 0.0.1
 ---
 <!-- sharedev:request-user-input -->
