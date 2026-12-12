@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "sharedev",
-  "version": "1.3.6",
-  "description": "ShareDev multi-tenant environment toolkit for CRM: status, tenant login, kit sync, and configuration development.",
+  "version": "1.3.7",
+  "description": "ShareCRM ShareDev toolkit: environment checks, Web login, tenant sync, and APL/PWC development.",
   "author": {
     "name": "jenpeng"
   },
@@ -18,8 +18,8 @@
     "com.openai": {
       "interface": {
         "displayName": "ShareDev",
-        "shortDescription": "ShareDev multi-tenant toolkit",
-        "longDescription": "A Codex plugin for ShareCRM ShareDev multi-tenant development. It checks CLI and environment health, manages tenant profiles, starts Web authorization login, syncs the shared kit and skills, repairs links, and provides ShareDev skills for APL/PWC work.\n\n适用于 ShareCRM ShareDev 多租户开发：环境体检、租户切换、网页授权登录、公共库与技能同步、软链修复，以及 APL/PWC 配置开发。",
+        "shortDescription": "ShareCRM ShareDev multi-tenant toolkit",
+        "longDescription": "A Codex plugin for ShareCRM ShareDev multi-tenant development. It checks CLI and environment health, manages tenant profiles, starts Web authorization login, syncs the shared kit and skills, repairs links, and provides ShareDev skills for APL/PWC work.",
         "developerName": "jenpeng",
         "category": "Developer Tools",
         "capabilities": [],
