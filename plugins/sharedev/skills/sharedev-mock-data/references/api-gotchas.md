@@ -164,7 +164,7 @@ sharedev data record query-by-fields --object <Obj> \
 
 ## 16. 已确认的技能/CLI 冲突（别再照抄旧规范）
 
-| 规范原文 | 实际 CLI（@share-crm/sharedev-cli 0.0.4-rc.46） |
+| 规范原文 | 实际 CLI（表头版本以 `sharedev -v` 实测为准，本节结论在 0.0.4-rc.46 ~ 0.0.5-rc.15 间均成立） |
 |---|---|
 | `sharedev apl create ... --package script` | **无 `--package` 选项**，用 `--apiname/--function-name/--type/--namespace/--return-type/--bind/--remark` 即可，落盘目录仍为 `package/fx/custom/apl/script/` |
 | `sharedev init --yes --agent trae --pull-all-apl --pull-all-pwc -e .` | `-e` 要企业 EA 名且非交互强制 `--domain`；刷新 docs/specs 改用 `sharedev docs download` + `sharedev spec update` + `sharedev dev-metadata download <Obj>` |

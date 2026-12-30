@@ -16,7 +16,7 @@
  * straight from the kit (no adapted headers) and the result SAYS so instead of pretending the
  * adaptation happened.
  */
-import { existsSync } from 'node:fs'
+import { existsSync, readlinkSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -25,6 +25,7 @@ import { syncKit } from './lib/cli.js'
 import { requiredLinks } from './lib/audit.js'
 import {
   refreshAllAdaptedSkills, buildAdaptedSkillsAggregate, reconcileOneSkillsDir, normalizeSkillTree,
+  repairStalePluginSkillLinks,
 } from './lib/skill-adapt.js'
 
 /** The five skills the DSH bundle owns, i.e. serves from its own assets instead of the kit. */
@@ -91,14 +92,25 @@ export function setupLinks({ workspaceRoot, storeRoot, specDir = '.codex', profi
 
 /**
  * The full sync, repairing what a bare `syncKit` would break.
- * @param {{workspaceRoot:string, storeRoot:string, specDir?:string, profiles:object[], assetRoot?:string|null, timeoutMs?:number, signal?:AbortSignal}} input
+ * @param {{workspaceRoot:string, storeRoot:string, specDir?:string, profiles:object[], assetRoot?:string|null, timeoutMs?:number, signal?:AbortSignal, syncKitImpl?:Function}} input
  */
 export async function syncFull(input) {
   const specDir = input.specDir || '.codex'
   const paths = storePaths(input.storeRoot)
   ensureStore(input.storeRoot)
+  const bundleAssetRoot = findAssetRoot(path.dirname(fileURLToPath(import.meta.url)))
+  const effectiveAssetRoot = input.assetRoot === undefined ? bundleAssetRoot : input.assetRoot
+  // A prior version's sync may have pinned aggregate entries to an old plugin cache dir.
+  // Repair those BEFORE syncKit deletes the kit/region that holds the aggregate.
+  const staleRepair = effectiveAssetRoot
+    ? repairStalePluginSkillLinks({
+      aggregateDir: paths.kitSkillsAggregated(specDir),
+      kitSkillsDir: paths.kitSkills(specDir),
+      assetRoot: effectiveAssetRoot,
+    })
+    : { ok: true, repointed: [], refreshed: [] }
 
-  const report = { kit: null, versionWritten: false, adapted: null, aggregate: null, links: [], warnings: [] }
+  const report = { kit: null, versionWritten: false, adapted: null, aggregate: null, staleRepair, links: [], warnings: [] }
 
   // Injectable so tests never spawn the real CLI (which would hit the network and replace a
   // real store). Production uses the default.
@@ -118,9 +130,7 @@ export async function syncFull(input) {
   report.askTools = kitAskTools
 
   // The aggregate dir was just deleted with the old kit tree; rebuild it before relinking.
-  const assetRoot = input.assetRoot === undefined
-    ? findAssetRoot(path.dirname(fileURLToPath(import.meta.url)))
-    : input.assetRoot
+  const assetRoot = effectiveAssetRoot
   if (assetRoot) {
     const ownedAskTools = normalizeSkillTree(assetRoot)
     report.askTools = {
@@ -166,13 +176,31 @@ export async function syncFull(input) {
  * Health of the built environment: does the store exist, is the aggregate present, and does each
  * profile's link resolve to it? Read-only; this is what `sharedev_status` should be able to say.
  */
-export function inspectEnvironment({ workspaceRoot, storeRoot, specDir = '.codex', profiles }) {
+export function inspectEnvironment({ workspaceRoot, storeRoot, specDir = '.codex', profiles, assetRoot }) {
   const paths = storePaths(storeRoot)
   const aggregate = paths.kitSkillsAggregated(specDir)
+  const resolvedAssetRoot = assetRoot === undefined
+    ? findAssetRoot(path.dirname(fileURLToPath(import.meta.url)))
+    : assetRoot
+  // Read-only check for stale links pinned to an older installed plugin version; the caller
+  // decides whether to trigger a repair. No filesystem writes here.
+  let staleOwnedSkills = []
+  if (resolvedAssetRoot && existsSync(aggregate)) {
+    for (const name of OWNED_SKILLS) {
+      const link = path.join(aggregate, name)
+      let target = null
+      try { target = readlinkSync(link) } catch { /* absent */ }
+      const want = path.join(resolvedAssetRoot, name)
+      if (target && path.resolve(target) !== path.resolve(want) && /[\\/]\.codex[\\/]plugins[\\/]cache[\\/]/.test(target)) {
+        staleOwnedSkills.push({ name, target, want })
+      }
+    }
+  }
   const out = {
     storeExists: existsSync(paths.kit),
     kitSkills: existsSync(paths.kitSkills(specDir)),
     aggregateExists: existsSync(aggregate),
+    staleOwnedSkills,
     docsLink: existsSync(paths.docs),
     profiles: [],
   }

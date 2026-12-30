@@ -36,7 +36,7 @@ CONSTRAINTS = """### 操作约束
   - PWC 插件 → `sharedev pwc create`，自动落盘到 `pwc/plugins/<Name>__c/source/index.js`
   - APL 函数 → `sharedev apl create`，自动落盘到 `package/fx/custom/apl/script/<Name>__c.function.groovy`
   - 新建 Layout → `sharedev object-dev layout create --data "<json>"`，自动落盘
-  - 新建验证规则 → `sharedev object-dev validate-rule create --data "<json>"`，自动落盘到 `validation-rules/`
+  - 新建验证规则 → `sharedev object-dev validate-rule create --apiName <name> --data "<json>"`，自动落盘到 `validate-rules/`
   - plan.md「输出文件」字段中的手动路径仅作命名参考
 - 🔴 **禁止包含 push/deploy 命令**：子代理指令中不得包含任何部署命令；部署阶段由编排器（主代理）直接执行并硬停止等待用户确认
 - 完成后返回产出物路径列表"""
@@ -47,7 +47,7 @@ PATH_FIX_DECL = """> ⚠️ **路径修正声明**：plan.md「输出文件」�
 > - PWC 插件 → `sharedev pwc create` 自动落盘到 `pwc/plugins/<Name>__c/source/index.js`
 > - APL 函数 → `sharedev apl create` 自动落盘到 `package/fx/custom/apl/script/<Name>__c.function.groovy`
 > - 新建 Layout → `sharedev object-dev layout create --data "<json>"` 自动落盘
-> - 新建验证规则 → `sharedev object-dev validate-rule create --data "<json>"` 自动落盘到 `validation-rules/`（注意：不是 `validate-rules/`）
+> - 新建验证规则 → `sharedev object-dev validate-rule create --apiName <name> --data "<json>"` 自动落盘到 `validate-rules/`（注意：不是 `validation-rules/`）
 > - `<Name>` 命名（PWC/APL 通用）：必须为体现业务语义的语义英文缩写（PascalCase，如 `QueryDuplicateAccountByTelV2__c`），禁止无语义占位名
 >
 > **禁止直接 Write 文件到 plan.md 指定的手动路径。必须先执行 CLI create 命令创建文件桩，再写入源代码内容。**"""

@@ -1,29 +1,33 @@
 ---
 name: sharedev-config-package-migrate
-description: Install a ShareCRM ShareDev configuration package (tenant-config objects, fields, rules, layouts, APL functions, PWC components, flows, and data permissions) into a target tenant. Use when the user asks to install a configuration package, assemble a package, migrate across environments, import tenant-config, converge field attributes, inspect a package, or migrate data permissions, sharing-rule groups, team roles, role definitions, and members. Do not use for designing objects from scratch (use sharedev-object) or read-only synchronization troubleshooting (use sharedev-erpdss-ops).
+description: 把 ShareDev 配置包（tenant-config 对象字段规则布局 + apl 函数 + pwc 组件插件 + 流程 + 数据权限）安装到目标租户的迁移编排技能。用户提到配置包、安装包装配、跨环境迁移、tenant-config 导入、字段属性收敛、包体检、迁移数据权限/共享规则组/团队角色/角色定义与成员时使用。不用于从零设计对象（走 sharedev-object）、只读排查同步异常（走 sharedev-erpdss-ops）。
 ---
-<!-- sharedev:request-user-input -->
-> **ShareDev/Codex 统一确认规则（插件自动注入，优先级高于下文）**
->
-> 凡是要求用户确认、选择、补充参数、授权完成或继续执行的地方，必须调用宿主原生
-> `request_user_input` 并等待用户回复。不得使用其它平台的问询工具、正文裸提问、
-> 自行采用需要用户确认的值，或用 MCP 工具返回值假装已经弹出卡片。
 > ⚠️ **本技能已由 dsh-sharedev 插件适配（自动生成，勿手改）**
 >
 > 本文件由插件从公共库 `sharedev-config-package-migrate` 的最新版本派生并转换而来，用于「一个工作区多租户、技能与 specs 以软链单源共享」的插件模型。**当下文或 references 中的规则与本头部冲突时，以本头部为准。**
 >
 > **路径变量的插件解析（覆盖下文「技能模板版本自检」与「本地资料库强制拉取」）：**
 > - `<enterpriseRoot>`：活动租户工程目录，即环境变量 `$DSH_ENTERPRISE_ROOT`（所有 CLI 命令在此执行）。
-> - `<workspaceRoot>`：工作区根目录，即 `$SHAREDEV_WORKSPACE_ROOT`（含 `.codex/sharedev/profiles.json` 多租户注册表）。
-> - `<spec-dir>`：`$SHAREDEV_SPEC_DIR`（本插件下为 `.codex`）。
-> - `<enterpriseRoot>/<spec-dir>/skills` 与 `<spec-dir>/skills`：**均是指向公共库的软链**（`~/.codex/sharedev-store/kit/.codex/skills`），是单源共享，**禁止 rsync 覆盖或删除重建**。
+> - `<workspaceRoot>`：工作区根目录，即 `$DSH_SHAREDEV_WORKSPACE_ROOT`（含 `.dsh/sharedev/profiles.json` 多租户注册表）。
+> - `<spec-dir>`：`$DSH_SPEC_DIR`（本插件下为 `.dsh`）。
+> - `<enterpriseRoot>/<spec-dir>/skills` 与 `<spec-dir>/skills`：**均是指向公共库的软链**（`~/.dsh/sharedev-store/kit/.dsh/skills`），是单源共享，**禁止 rsync 覆盖或删除重建**。
 >
 > **资料库更新以插件为准（替换原文的 spec update / rsync --delete / dev-metadata download 一整段）：**
 > - 技能/specs 更新：刷新公共库即可全体生效 —— 调 `sharedev_store.sync {targets:["kit"]}`；**不要** 用 `rsync -av --delete` 把软链换成实体拷贝（会破坏单源并导致 `/sd sync` 刷新失效）。
 > - 文档 docs：真源在 `$HOME/.sharedev/docs`，工程侧为软链；缺失时 `sharedev_store.sync {targets:["docs"]}`。
 > - 对象元数据：`sharedev_store.sync {targets:["metadata"]}`（按租户分键写公共库）。
 > - 启动自检：用插件的 `/sd status` / `sharedev_store.doctor`（软链一致性 + 对象计数 + 反向不变量），**不要**依赖 `scripts/preflight.py` 的 rsync/spec-update 路径动作；若需其业务检查，可在 `cd $DSH_ENTERPRISE_ROOT` 下运行并**仅采纳 blocking/next_actions 中与本次需求有关的部分**，忽略其 spec-update/rsync 建议。
+>
+> **用户确认统一走宿主原生 `request_user_input`：** 下文或 references 里的
+> `request_user_input`、`request_user_input`、`request_user_input` 均在服务时自动改写为
+> `request_user_input`；不要调用其它平台的问询工具，也不要用正文或卡片文件代替确认。
 
+<!-- sharedev:request-user-input -->
+> **ShareDev/Codex 统一确认规则（插件自动注入，优先级高于下文）**
+>
+> 凡是要求用户确认、选择、补充参数、授权完成或继续执行的地方，必须调用宿主原生
+> `request_user_input` 并等待用户回复。不得使用其它平台的问询工具、正文裸提问、
+> 自行采用需要用户确认的值，或用 MCP 工具返回值假装已经弹出卡片。
 
 # 配置包迁移与安装
 
@@ -74,7 +78,7 @@ description: Install a ShareCRM ShareDev configuration package (tenant-config ob
 
 ### Phase 0：环境自检
 
-1. `sharedev -v`，不可用则 `npm install -g @share-crm/sharedev-cli@latest`。
+1. `sharedev -v` 取本地版本；`npm view @share-crm/sharedev-cli version` 取 npm 最新版。命令不可用，或两版本不一致（本地落后）→ `npm install -g @share-crm/sharedev-cli@latest`，重跑 `sharedev -v` 复核。`npm view` 失败（离线/无 npm）只记一笔，不阻断。
 2. 技能/specs 更新走插件（**不要** `spec update` / `rsync`）：`sharedev_store.sync {targets:["kit"]}`，软链即刻全体生效。
 3. `sharedev dev-metadata download --all --output dev-metadata`（**必须带 `--output dev-metadata`**）。
 4. `sharedev docs download`：实际写全局 `~/.sharedev/docs/`，属已知缺陷，沿用全局路径。

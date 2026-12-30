@@ -206,11 +206,12 @@ Pre-check:
 ```
 Pre-check:
   □ 目标对象的字段已成功部署
-  □ 规则文件存在于 <enterpriseRoot>/tenant-config/objects/<Obj>/validation-rules/
-  □ condition 表达式引用字段均存在
-  □ condition 返回值类型为布尔
-  □ 首次创建需通过 validate-rule create 命令生成标准格式
-  □ 🔴 XML content JSON 中 api_name 字段已补回
+  □ 规则文件存在于 <enterpriseRoot>/tenant-config/objects/<Obj>/validate-rules/<Rule>.validate-rule-meta.xml（根标签 <ObjectValidateRule>）
+  □ condition 表达式引用字段均存在且返回值类型为布尔（不含误用键 expression/error_message/block）
+  □ scene 为非空 JSON 字符串数组，元素仅限 "create" / "update"（如 ["create","update"]，严禁 "create,edit" 或 "edit"）
+  □ enable_blocking / default_to_zero / is_active 均为布尔值
+  □ 首次创建需通过 validate-rule create --apiName <Rule> --data '<json>' 生成标准格式；更新已有规则先 validate-rule pull 保留 _id 等运行时字段
+  □ 🔴 XML content JSON 中 api_name 字段以 __c 结尾且与文件名一致
 
 执行: cd <enterpriseRoot> && sharedev object-dev validate-rule push --objectApiName <Obj> --apiName <Rule>
 

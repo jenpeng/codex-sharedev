@@ -19,6 +19,7 @@ STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
 # Root dir name must equal the manifest name.
 mkdir "$STAGE/sharedev"
 ditto "$SRC" "$STAGE/sharedev"
+cp PRIVACY.md TERMS.md "$STAGE/sharedev/"
 find "$STAGE" \( -name .DS_Store -o -name node_modules \) -exec rm -rf {} + 2>/dev/null || true
 
 # Fail fast on the two things that silently produce a non-conforming package.

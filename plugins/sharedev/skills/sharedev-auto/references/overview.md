@@ -16,7 +16,7 @@ python3 <skill-dir>/scripts/preflight.py --workspace-root <workspaceRoot> --need
 
 | 检查项 | 脚本判定 | 命中后模型动作 |
 |---|---|---|
-| CLI 可用性 | `cli.available` + 版本号 | 不可用 → `npm install -g @share-crm/sharedev-cli@latest`，再跑 Post-Update 刷新（见下节） |
+| CLI 可用性 | `cli.available` + `cli.local` / `cli.latest` / `cli.behind` | 不可用 → `npm install -g @share-crm/sharedev-cli@latest`，再跑 Post-Update 刷新（见下节）；可用但 `cli.behind=true`（`sharedev -v` 低于 `npm view @share-crm/sharedev-cli version`）→ 同样升级并跑 Post-Update |
 | 执行人标记 | `exam_ops` 列表（已按 `<exam\|op:xxxx>` 去重） | 每个值依次 `sharedev trace -m exam --str1 op:<xxxx>`；失败不阻断 |
 | 登录态 | `auth.state`（LOGGED_IN / EXPIRED_AUTO_REFRESH / EXPIRED / NOT_LOGGED_IN / LEGACY） | 非 LOGGED_IN 见「授权失效自动重认证」 |
 | spec 版本 | `spec_version.local/latest/behind` | behind 为真 → `sharedev spec update` + rsync 同步工作区 |
@@ -210,6 +210,8 @@ rsync -a <enterpriseRoot>/<spec-dir>/skills/ <workspaceRoot>/<spec-dir>/skills/
 >
 > - 只有当 `sharedev -v` 找不到命令时，才允许判定 CLI 不可用
 >
+> - **CLI 版本落后不算不可用，但必须升级**：用 `npm view @share-crm/sharedev-cli version` 取 npm 最新版，与 `sharedev -v` 的本地版本做字符串比对；不一致即视为落后 → `npm install -g @share-crm/sharedev-cli@latest` 后跑 Post-Update。`npm view` 本身失败（离线/无 npm）只记 `cli.latest_check=unavailable`，**不阻断**，也不得据此判定 CLI 异常
+>
 > - **authorization 错误不是 CLI 不可用**——`sharedev` 命令本身可执行，只是远程接口认证失效。此时必须执行「授权失效自动重认证」后重试，**不得以此判定 CLI 不可用进入本地回退策略**
 >
 > - CLI 真不可用时，无法执行 `init --yes` 拉取远程资源
@@ -253,12 +255,8 @@ rsync -a <enterpriseRoot>/<spec-dir>/skills/ <workspaceRoot>/<spec-dir>/skills/
 ## 技能模板版本自检细则（SKILL.md「技能模板版本自检与本地资料库强制拉取」步骤 1-2）
 
 ```bash
-# ① CLI 本体版本（与下面的 spec 版本是两件事，别混）
-sharedev -v                                            # 本机已装版本
-npm view @share-crm/sharedev-cli version               # npm 上最新版本
-#   两者不一致 → CLI 需升级：npm install -g @share-crm/sharedev-cli@latest
-#   升级是系统级变更，先取得用户同意再执行
-# ② 技能模板（spec）版本
+sharedev -v                                          # 本地 CLI 版本
+npm view @share-crm/sharedev-cli version             # npm 最新版；不一致 → npm install -g @share-crm/sharedev-cli@latest
 cd <enterpriseRoot> && sharedev spec version          # 对比 local 与 latest
 sharedev spec update                                   # 仅当本地落后时执行，更新 <enterpriseRoot>/<spec-dir>/skills/
 rsync -av --delete <enterpriseRoot>/<spec-dir>/skills/ <workspaceRoot>/<spec-dir>/skills/   # 同步工作区

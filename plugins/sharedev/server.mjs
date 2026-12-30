@@ -30,9 +30,9 @@ import { buildStatus, statusLine } from './lib/audit.js'
 import { readRegistry, activeProfileOf, setActiveProfile, registryPath, adoptProfile, profileKey, upsertProfile } from './lib/profiles.js'
 import { cli } from './lib/cli.js'
 import { defaultStoreRoot } from './lib/store.js'
-import { setupLinks, syncFull, inspectEnvironment } from './capabilities.mjs'
+import { setupLinks, syncFull, inspectEnvironment, OWNED_SKILLS } from './capabilities.mjs'
 import { openIncognito } from './lib/external-browser.js'
-import { normalizeSkillTree } from './lib/skill-adapt.js'
+import { normalizeSkillTree, repairStalePluginSkillLinks } from './lib/skill-adapt.js'
 import { createPluginUpdateChecker } from './lib/plugin-update.js'
 
 const WORKSPACE = process.env.SHAREDEV_WORKSPACE_ROOT || ''
@@ -49,12 +49,34 @@ const PLUGIN_VERSION = (() => {
   catch { return '0.0.0' }
 })()
 const checkPluginUpdate = createPluginUpdateChecker({ currentVersion: PLUGIN_VERSION })
+const ASSET_ROOT = path.join(PLUGIN_ROOT, 'skills')
 
 void checkPluginUpdate()
 
 // Serve already-installed skills with the Codex-native ask tool even before the next sync.
-try { normalizeSkillTree(path.join(PLUGIN_ROOT, 'skills')) } catch { /* read-only cache: sync will retry */ }
+try { normalizeSkillTree(ASSET_ROOT) } catch { /* read-only cache: sync will retry */ }
 try { normalizeSkillTree(path.join(STORE, 'kit', SPEC_DIR, 'skills')) } catch { /* store not ready */ }
+
+/**
+ * The shared store outlives plugin upgrades, so its skills-adapted aggregate can keep
+ * pointing at the cache dir of the version that first ran a sync (e.g. 1.3.3). Repair
+ * those stale owned-skill links against THIS running bundle before any tool serves skills.
+ */
+function repairStaleAggregate() {
+  try {
+    const result = repairStalePluginSkillLinks({
+      aggregateDir: path.join(STORE, 'kit', SPEC_DIR, 'skills-adapted'),
+      kitSkillsDir: path.join(STORE, 'kit', SPEC_DIR, 'skills'),
+      assetRoot: ASSET_ROOT,
+    })
+    if (!result.ok) return { ok: false, error: result.error }
+    return { ok: true, repointed: result.repointed || [], refreshed: result.refreshed || [] }
+  } catch (error) {
+    return { ok: false, error: String(error?.message || error) }
+  }
+}
+
+const STARTUP_REPAIR = repairStaleAggregate()
 
 /**
  * Subcommands that change server-side or system state. Anything else is passed through as a
@@ -134,6 +156,7 @@ const tools = {
     return {
       line: statusLine(status),
       plugin: await checkPluginUpdate(),
+      skillLinks: { startupRepair: STARTUP_REPAIR, ownedSkills: OWNED_SKILLS },
       cli: status.cli,
       store: status.store,
       profiles: status.profiles,
@@ -337,7 +360,7 @@ const tools = {
     const ws = resolveWorkspace(args?.workspace_root)
     if (!ws.ok) return ws
     const reg = registry(ws.workspaceRoot)
-    const report = await syncFull({ workspaceRoot: ws.workspaceRoot, storeRoot: STORE, specDir: SPEC_DIR, profiles: reg.list })
+    const report = await syncFull({ workspaceRoot: ws.workspaceRoot, storeRoot: STORE, specDir: SPEC_DIR, profiles: reg.list, assetRoot: ASSET_ROOT })
     const listed = Array.isArray(args?.targets) && args.targets.length ? args.targets : ['kit']
     for (const t of listed.filter((x) => x !== 'kit')) {
       report.warnings.push(`${t}: 本适配器未实现，请用 sharedev_run 调对应子命令`)
@@ -360,7 +383,7 @@ const tools = {
     const ws = resolveWorkspace(args?.workspace_root)
     if (!ws.ok) return ws
     const reg = registry(ws.workspaceRoot)
-    return inspectEnvironment({ workspaceRoot: ws.workspaceRoot, storeRoot: STORE, specDir: SPEC_DIR, profiles: reg.list })
+    return inspectEnvironment({ workspaceRoot: ws.workspaceRoot, storeRoot: STORE, specDir: SPEC_DIR, profiles: reg.list, assetRoot: ASSET_ROOT })
   },
 
   /** Pass-through to the sharedev CLI, with the write gate. */
@@ -435,36 +458,19 @@ async function storePathsFor(root) {
   return storePaths(root)
 }
 
-const TOOL_DEFS = [
-  { name: 'sharedev_status', description: '环境总览：CLI 版本与是否落后 npm、公共库、各租户登录态、阻断项。只读。', inputSchema: { type: 'object', properties: { workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, additionalProperties: false } },
-  { name: 'sharedev_profiles', description: '列出已登记租户与活跃租户。只读。', inputSchema: { type: 'object', properties: { workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, additionalProperties: false } },
-  { name: 'sharedev_profile_use', description: '切换活跃租户（只改工作区注册表，不影响已登录令牌）。', inputSchema: { type: 'object', properties: { name: { type: 'string' }, workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, required: ['name'], additionalProperties: false } },
-  { name: 'sharedev_profile_add', description: '新建 ShareDev 租户项目并纳管；默认 Web authorization login，不接受 certificate。', inputSchema: { type: 'object', properties: { ea: { type: 'string' }, domain: { type: 'string' }, projectName: { type: 'string' }, profile: { type: 'string' }, parentDir: { type: 'string' }, openApiUrl: { type: 'string' }, overwrite: { type: 'boolean' }, workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, required: ['ea', 'domain'], additionalProperties: false } },
-  { name: 'sharedev_profile_adopt', description: '纳管已有 sharedev init 项目目录并建立公共库软链。', inputSchema: { type: 'object', properties: { rootPath: { type: 'string' }, profile: { type: 'string' }, workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, required: ['rootPath'], additionalProperties: false } },
-  { name: 'sharedev_login', description: '启动设备码授权并立即返回链接；默认同步打开外部无痕浏览器，随后必须调用 sharedev_login_wait。', inputSchema: { type: 'object', properties: { profile: { type: 'string' }, rootPath: { type: 'string' }, waitMs: { type: 'number' }, externalBrowser: { type: 'boolean' }, workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, additionalProperties: false } },
-  { name: 'sharedev_login_wait', description: '继续等待已启动的设备码授权进程；未完成时返回 continueWaiting，可重复调用。', inputSchema: { type: 'object', properties: { profile: { type: 'string' }, rootPath: { type: 'string' }, timeoutMs: { type: 'number' }, workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, additionalProperties: false } },
-  { name: 'sharedev_sync', description: '完整同步链：kit → version → 技能适配 → 聚合目录 → 修复软链。耗时可达数分钟。', inputSchema: { type: 'object', properties: { targets: { type: 'array', items: { type: 'string' } }, workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, additionalProperties: false } },
-  { name: 'sharedev_setup', description: '建公共库骨架并为已登记租户建立软链（幂等）。force:true 才替换真实目录。', inputSchema: { type: 'object', properties: { force: { type: 'boolean' }, workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, additionalProperties: false } },
-  { name: 'sharedev_env', description: '只读体检：库是否存在、聚合目录是否在位、每个租户链接是否指向正确。', inputSchema: { type: 'object', properties: { workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, additionalProperties: false } },
-  { name: 'sharedev_run', description: '执行 sharedev CLI 子命令。写操作需 confirm:true。', inputSchema: { type: 'object', properties: { args: { type: 'array', items: { type: 'string' } }, confirm: { type: 'boolean' }, cwd: { type: 'string' }, workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, required: ['args'], additionalProperties: false } },
-  {
-    name: 'NotifyUser',
-    description: '兼容兜底工具：仅在宿主没有原生 request_user_input 时记录待确认参数；正常 Codex 会话必须调用原生 request_user_input 弹出等待卡片。',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        title: { type: 'string' },
-        message: { type: 'string' },
-        options: { type: 'array', items: { type: 'string' } },
-        questions: { type: 'array', items: { type: 'object' } },
-        workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' },
-      },
-      required: ['title', 'message'],
-      additionalProperties: false,
-    },
-  },
-]
-
+const TOOL_DEFS = [  { name: 'sharedev_status', description: '环境总览：CLI 版本与是否落后 npm、公共库、各租户登录态、阻断项。只读。', inputSchema: { type: 'object', properties: { workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, additionalProperties: false } , annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false } },
+  { name: 'sharedev_profiles', description: '列出已登记租户与活跃租户。只读。', inputSchema: { type: 'object', properties: { workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, additionalProperties: false } , annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false } },
+  { name: 'sharedev_profile_use', description: '切换活跃租户（只改工作区注册表，不影响已登录令牌）。', inputSchema: { type: 'object', properties: { name: { type: 'string' }, workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, required: ['name'], additionalProperties: false } , annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false } },
+  { name: 'sharedev_profile_add', description: '新建 ShareDev 租户项目并纳管；默认 Web authorization login，不接受 certificate。', inputSchema: { type: 'object', properties: { ea: { type: 'string' }, domain: { type: 'string' }, projectName: { type: 'string' }, profile: { type: 'string' }, parentDir: { type: 'string' }, openApiUrl: { type: 'string' }, overwrite: { type: 'boolean' }, workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, required: ['ea', 'domain'], additionalProperties: false } , annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false } },
+  { name: 'sharedev_profile_adopt', description: '纳管已有 sharedev init 项目目录并建立公共库软链。', inputSchema: { type: 'object', properties: { rootPath: { type: 'string' }, profile: { type: 'string' }, workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, required: ['rootPath'], additionalProperties: false } , annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false } },
+  { name: 'sharedev_login', description: '启动设备码授权并立即返回链接；默认同步打开外部无痕浏览器，随后必须调用 sharedev_login_wait。', inputSchema: { type: 'object', properties: { profile: { type: 'string' }, rootPath: { type: 'string' }, waitMs: { type: 'number' }, externalBrowser: { type: 'boolean' }, workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, additionalProperties: false } , annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false } },
+  { name: 'sharedev_login_wait', description: '继续等待已启动的设备码授权进程；未完成时返回 continueWaiting，可重复调用。', inputSchema: { type: 'object', properties: { profile: { type: 'string' }, rootPath: { type: 'string' }, timeoutMs: { type: 'number' }, workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, additionalProperties: false } , annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false } },
+  { name: 'sharedev_sync', description: '完整同步链：kit → version → 技能适配 → 聚合目录 → 修复软链。耗时可达数分钟。', inputSchema: { type: 'object', properties: { targets: { type: 'array', items: { type: 'string' } }, workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, additionalProperties: false } , annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false } },
+  { name: 'sharedev_setup', description: '建公共库骨架并为已登记租户建立软链（幂等）。force:true 才替换真实目录。', inputSchema: { type: 'object', properties: { force: { type: 'boolean' }, workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, additionalProperties: false } , annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false } },
+  { name: 'sharedev_env', description: '只读体检：库是否存在、聚合目录是否在位、每个租户链接是否指向正确。', inputSchema: { type: 'object', properties: { workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, additionalProperties: false } , annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false } },
+  { name: 'sharedev_run', description: '执行 sharedev CLI 子命令。写操作需 confirm:true。', inputSchema: { type: 'object', properties: { args: { type: 'array', items: { type: 'string' } }, confirm: { type: 'boolean' }, cwd: { type: 'string' }, workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' } }, required: ['args'], additionalProperties: false } , annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true } },
+  {    name: 'NotifyUser',
+    description: '兼容兜底工具：仅在宿主没有原生 request_user_input 时记录待确认参数；正常 Codex 会话必须调用原生 request_user_input 弹出等待卡片。',    inputSchema: {      type: 'object',      properties: {        title: { type: 'string' },        message: { type: 'string' },        options: { type: 'array', items: { type: 'string' } },        questions: { type: 'array', items: { type: 'object' } },        workspace_root: { type: 'string', description: '当前会话工作区绝对路径；SHAREDEV_WORKSPACE_ROOT 缺失时必填' },      },      required: ['title', 'message'],      additionalProperties: false,    },  },]
 // ── JSON-RPC over stdio ────────────────────────────────────────────────────────
 const send = (msg) => process.stdout.write(JSON.stringify(msg) + '\n')
 const reply = (id, result) => send({ jsonrpc: '2.0', id, result })

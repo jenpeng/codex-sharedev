@@ -9,7 +9,7 @@
  *
  * Run: node test-capabilities.mjs
  */
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, readFileSync, lstatSync, realpathSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, readFileSync, lstatSync, realpathSync, readlinkSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -139,6 +139,34 @@ function fakeSync(populate) {
   })
   check('同步失败时短路并说明', report.kit?.ok === false && report.warnings.length > 0, JSON.stringify(report.warnings))
   check('同步失败时未写版本', readKitVersion(STORE)?.version === '9.9.9', JSON.stringify(readKitVersion(STORE)))
+}
+
+// ── 8. stale plugin cache ownership links in the shared aggregate ─────────────
+{
+  const aggregate = path.join(STORE, 'kit', SPEC, 'skills-adapted')
+  const currentAssetRoot = path.join(ROOT, 'current-plugin', 'skills')
+  const oldCacheRoot = path.join(ROOT, '.codex', 'plugins', 'cache', 'created-by-me-remote', 'sharedev', '1.3.3', 'skills')
+  const owned = ['sharedev-init', 'sharedev-auto']
+  for (const name of owned) {
+    mkdirSync(path.join(currentAssetRoot, name), { recursive: true })
+    writeFileSync(path.join(currentAssetRoot, name, 'SKILL.md'), `---\nname: ${name}\n---\nAskUserQuestion\n`)
+    mkdirSync(path.join(oldCacheRoot, name), { recursive: true })
+    writeFileSync(path.join(oldCacheRoot, name, 'SKILL.md'), `---\nname: ${name}\n---\nold\n`)
+  }
+  symlinkSync(path.join(oldCacheRoot, 'sharedev-init'), path.join(aggregate, 'sharedev-init'), 'dir')
+  symlinkSync(path.join(oldCacheRoot, 'sharedev-auto'), path.join(aggregate, 'sharedev-auto'), 'dir')
+  const envBefore = inspectEnvironment({ workspaceRoot: WS, storeRoot: STORE, specDir: SPEC, profiles, assetRoot: currentAssetRoot })
+  check('env 检出指向旧插件缓存的聚合链接', envBefore.staleOwnedSkills.length === 2, JSON.stringify(envBefore.staleOwnedSkills.map((x) => x.name)))
+  const report = await syncFull({
+    workspaceRoot: WS, storeRoot: STORE, specDir: SPEC, profiles,
+    assetRoot: currentAssetRoot, syncKitImpl: fakeSync(['sharedev-field']),
+  })
+  const repointed = report.staleRepair?.repointed || []
+  check('同步前自动修复旧缓存链接', repointed.includes('sharedev-init') && repointed.includes('sharedev-auto'), JSON.stringify(repointed))
+  const envAfter = inspectEnvironment({ workspaceRoot: WS, storeRoot: STORE, specDir: SPEC, profiles, assetRoot: currentAssetRoot })
+  check('修复后旧缓存链接清零', envAfter.staleOwnedSkills.length === 0, JSON.stringify(envAfter.staleOwnedSkills))
+  check('修复后链接指向当前插件 skills', readlinkSync(path.join(aggregate, 'sharedev-init')) === path.join(currentAssetRoot, 'sharedev-init'), readlinkSync(path.join(aggregate, 'sharedev-init')))
+  check('修复后聚合技能按宿主规则改写', readFileSync(path.join(aggregate, 'sharedev-init', 'SKILL.md'), 'utf8').includes('request_user_input'))
 }
 
 // ── 8. cross-platform invariants (asserted without needing a Windows box) ──────

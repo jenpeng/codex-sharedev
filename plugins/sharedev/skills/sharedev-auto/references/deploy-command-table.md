@@ -9,7 +9,7 @@
 | 4a | Record Type | `sharedev object-dev record-type create / update / enable / disable / save-role-assign`（远端直写，不落草稿 XML） | 依赖对象与可选初始布局已在远端存在；写入前展示确认清单并获明确确认；`disable` 前须先通过 `save-role-assign` 清空全部已分配角色；写后自动刷新本地 `record_type.field-meta.xml` |
 | 5 | Scene | `sharedev object-dev scene push --objectApiName <Obj> --sceneApiNames <SceneA,SceneB>` | scenes 目录存在；scene-meta.xml 存在；head_field 与 field_list 一致；部署前已用 scene create/update 标准化 XML；content 含 describe_api_name + scene 包装；ranges 非空 |
 | 6 | Layout Rule | `sharedev object-dev layout-rule push --objectApiName <Obj> --ruleApiName <Rule>` | 布局已部署；规则数 ≤10；不成环/主字段唯一 |
-| 7 | Validation Rule | `sharedev object-dev validate-rule push --objectApiName <Obj> --apiName <Rule>` | 字段已部署；condition 表达式引用字段存在；api_name 已在 XML content JSON 中 |
+| 7 | Validation Rule | `sharedev object-dev validate-rule push --objectApiName <Obj> --apiName <Rule>` | 字段已部署；文件在 `validate-rules/` 且根标签 `<ObjectValidateRule>`；`condition`/`message` 齐全且无误用键；`scene` 为非空 JSON 数组（元素仅限 `"create"`/`"update"`，严禁 `"create,edit"` 或 `"edit"`）；`api_name` 以 `__c` 结尾 |
 | 7.1 | Duplicate Rule | `sharedev object-dev duplicate-rule push --objectApiName <Obj> --ruleApiNames <R>` | 对象和规则条件字段已部署；规则为 NEW/TOOL；已获得部署授权 |
 | 7a | Mapping Rule | `sharedev object-dev object-mapping push --ruleApiNames <Rule>` | 源/目标对象及字段已存在；文件在 object-mappings/ 目录；根元素为 `<ObjectMapping>` |
 | 7b | Global Variable | `sharedev object-dev global-variable push --apiNames <var_1,var_2>` | global-variable-meta.xml 存在；api_name 符合 `var_<id>__g` 格式；不占用系统预置 api_name；content JSON 无服务端托管字段 |

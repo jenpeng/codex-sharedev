@@ -133,14 +133,19 @@ def normalize_rules(rules, log=None, scope=''):
             'ruleOrder': r.get('ruleOrder', idx),
             'fieldType': r.get('fieldType'),
         }
-        # 平台导出用 fieldValue（数组），CLI 要求 value；单元素拍平为标量
-        fv = r.get('fieldValue')
-        if fv is not None and 'value' not in r:
-            r = dict(r)
-            r['value'] = fv[0] if isinstance(fv, list) and len(fv) == 1 else fv
+        # 关键：CLI/后端只认 fieldValue 数组（实测 `value` 会被忽略，报
+        # 「请完善筛选条件 320001401」）。导出侧字段就叫 fieldValue，这里统一成数组。
+        fv = r.get('fieldValue', r.get('value'))
+        if fv is not None:
+            item['fieldValue'] = fv if isinstance(fv, list) else [fv]
+        # 实测：ISN / NIN 的 fieldValue 不能为空数组或缺失，后端按「请完善筛选条件 320001401」
+        # 拒绝；必须是 [""]（空串）才表示「为空」。这里按操作符补齐，不臆造业务值。
+        if op in {'ISN', 'NIN'} and not item.get('fieldValue'):
+            item['fieldValue'] = ['']
         # 保留调用方显式给出的其它业务键，避免丢信息
         for k, v in r.items():
-            if k not in {'field', 'fieldName', 'operator', 'operate', 'ruleOrder', 'fieldType', 'fieldValue'}:
+            if k not in {'field', 'fieldName', 'operator', 'operate', 'ruleOrder',
+                         'fieldType', 'fieldValue', 'value'}:
                 item[k] = v
 
         if not field:
@@ -152,8 +157,8 @@ def normalize_rules(rules, log=None, scope=''):
             if op in OPERATE_ALIASES:
                 hint = f'，若语义等价可改为 {OPERATE_ALIASES[op]}'
             errors.append(f'rules[{idx}] operate={op} 不是合法枚举 {sorted(VALID_OPERATES)}{hint}')
-        if op in {'IN', 'NIN'} and not isinstance(r.get('value'), list):
-            errors.append(f'rules[{idx}] operate={op} 的 value 必须是数组（否则 320001401）')
+        if op in {'IN', 'NIN'} and not isinstance(item.get('fieldValue'), list):
+            errors.append(f'rules[{idx}] operate={op} 的 fieldValue 必须是数组（否则 320001401）')
         if not item['fieldType']:
             errors.append(f'rules[{idx}] 缺 fieldType（值域未文档化，需按对象字段元数据填）')
         out.append(item)
@@ -413,6 +418,7 @@ def do_field_shares(pkg, idmap, on_missing, dry, log):
             return {'status': 'blocked', 'reason': '缺少 field-shares-detail.json', 'total': len(heads)}
         return {'status': 'skipped', 'reason': 'no field-share data'}
     done, failed, invalid = 0, [], []
+    skipped = []
     for idx, d in enumerate(details):
         scope = f"field-share[{d.get('sourceRuleCode') or idx}]"
         obj = d.get('describeApiName')
@@ -458,14 +464,21 @@ def do_field_shares(pkg, idmap, on_missing, dry, log):
             done += 1
             continue
         ok, p = run(cmd)
-        log.append({'scope': scope, 'action': 'create', 'ok': ok,
-                    'response': json.dumps(p.get('data'), ensure_ascii=False)[:200]})
+        raw = json.dumps(p, ensure_ascii=False)
+        log.append({'scope': scope, 'action': 'create', 'ok': ok, 'response': raw[:300]})
         if ok:
             done += 1
+        elif '共享规则已存在' in raw or '320002500' in raw:
+            # 幂等：同名规则已存在（服务端按 ruleName 判重），不是失败
+            skipped.append(scope)
+            done += 1
+            log.append({'scope': scope, 'action': 'skip-exists',
+                        'reason': '目标端已存在同名字段共享规则'})
         else:
             failed.append(scope)
     status = 'completed' if not failed and not invalid else ('incomplete' if done else 'blocked')
-    out = {'status': status, 'done': done, 'total': len(details)}
+    out = {'status': status, 'done': done, 'total': len(details),
+           'skipped_existing': len(skipped)}
     if invalid:
         out['invalid'] = invalid[:10]
     if failed:

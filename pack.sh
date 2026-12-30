@@ -9,7 +9,7 @@ V=$(python3 -c "import json;print(json.load(open('plugins/sharedev/package.json'
 OUT="../codex-sharedev-$V.zip"
 STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
 mkdir "$STAGE/codex-sharedev"
-cp README.md LICENSE "$STAGE/codex-sharedev/"
+cp README.md LICENSE PRIVACY.md TERMS.md "$STAGE/codex-sharedev/"
 # Codex discovers a marketplace ONLY at `.agents/plugins/marketplace.json` (or the
 # .claude-plugin/.cursor-plugin equivalents) — `marketplace_root_from_layout` walks those exact
 # components off the manifest path. A root-level marketplace.json is not a supported layout, so

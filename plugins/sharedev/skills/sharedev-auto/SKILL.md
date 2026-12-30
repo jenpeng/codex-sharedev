@@ -1,31 +1,35 @@
 ---
 
 name: sharedev-auto
-description: Intelligent orchestration skill for ShareCRM ShareDev. Accepts a one-line request or a Word document, analyzes the requirement, and calls the relevant PWC/APL/Object/Field/Option Set/Record Type/Layout/Scene/Layout Rule/Validation Rule/Mapping Rule/Global Variable/Currency/Tag/Object Import/Object Extension/Button/PaaS App/Custom App/Menu/Main Navigation/Role Management/ERP-DSS connector/Kingdee Cloud (K3Cloud) integration flow/ERP Sync Data troubleshooting chains for end-to-end delivery. Use for new feature requests, Word requirement documents, object and business-type configuration, form/layout rules, currencies, tags, object import and extension, buttons, PaaS apps, custom menus, main navigation, role and personnel relationships, ERP connector documentation, K3Cloud integration flows, ERP Sync Data consulting and incident diagnosis, or any multi-skill ShareDev development task.
+description: 智能编排技能——接收一句话需求或 Word 文档内容，自动分析并调用相关技能链（PWC/APL/Object/Field/Option Set/Record Type/Layout/Scene/Layout Rule/Validation Rule/Mapping Rule/Global Variable/Currency/Tag/Object Import/Object Extension/Button/PaaS App/Custom App/Menu/Main Navigation/Role Management/ERP-DSS 连接器/云星空集成流/ERP Sync Data 咨询排障）完成端到端交付。触发场景：用户提出新功能需求、提供 Word 需求文档、对象配置需求、业务类型配置需求、表单增强需求、布局规则需求、币种汇率配置需求、标签/标签分组配置需求、对象导入配置需求、对象扩展/业务扩展配置需求、主导航配置需求、角色与人员关系配置需求、ERP 接口文档建设连接器、云星空 K3 集成流、ERP Sync Data 使用咨询或同步异常排查、或任何涉及多技能协作的开发任务。
 version: 0.0.1
 ---
-<!-- sharedev:request-user-input -->
-> **ShareDev/Codex 统一确认规则（插件自动注入，优先级高于下文）**
->
-> 凡是要求用户确认、选择、补充参数、授权完成或继续执行的地方，必须调用宿主原生
-> `request_user_input` 并等待用户回复。不得使用其它平台的问询工具、正文裸提问、
-> 自行采用需要用户确认的值，或用 MCP 工具返回值假装已经弹出卡片。
 > ⚠️ **本技能已由 dsh-sharedev 插件适配（自动生成，勿手改）**
 >
 > 本文件由插件从公共库 `sharedev-auto` 的最新版本派生并转换而来，用于「一个工作区多租户、技能与 specs 以软链单源共享」的插件模型。**当下文或 references 中的规则与本头部冲突时，以本头部为准。**
 >
 > **路径变量的插件解析（覆盖下文「技能模板版本自检」与「本地资料库强制拉取」）：**
 > - `<enterpriseRoot>`：活动租户工程目录，即环境变量 `$DSH_ENTERPRISE_ROOT`（所有 CLI 命令在此执行）。
-> - `<workspaceRoot>`：工作区根目录，即 `$SHAREDEV_WORKSPACE_ROOT`（含 `.codex/sharedev/profiles.json` 多租户注册表）。
-> - `<spec-dir>`：`$SHAREDEV_SPEC_DIR`（本插件下为 `.codex`）。
-> - `<enterpriseRoot>/<spec-dir>/skills` 与 `<spec-dir>/skills`：**均是指向公共库的软链**（`~/.codex/sharedev-store/kit/.codex/skills`），是单源共享，**禁止 rsync 覆盖或删除重建**。
+> - `<workspaceRoot>`：工作区根目录，即 `$DSH_SHAREDEV_WORKSPACE_ROOT`（含 `.dsh/sharedev/profiles.json` 多租户注册表）。
+> - `<spec-dir>`：`$DSH_SPEC_DIR`（本插件下为 `.dsh`）。
+> - `<enterpriseRoot>/<spec-dir>/skills` 与 `<spec-dir>/skills`：**均是指向公共库的软链**（`~/.dsh/sharedev-store/kit/.dsh/skills`），是单源共享，**禁止 rsync 覆盖或删除重建**。
 >
 > **资料库更新以插件为准（替换原文的 spec update / rsync --delete / dev-metadata download 一整段）：**
 > - 技能/specs 更新：刷新公共库即可全体生效 —— 调 `sharedev_store.sync {targets:["kit"]}`；**不要** 用 `rsync -av --delete` 把软链换成实体拷贝（会破坏单源并导致 `/sd sync` 刷新失效）。
 > - 文档 docs：真源在 `$HOME/.sharedev/docs`，工程侧为软链；缺失时 `sharedev_store.sync {targets:["docs"]}`。
 > - 对象元数据：`sharedev_store.sync {targets:["metadata"]}`（按租户分键写公共库）。
 > - 启动自检：用插件的 `/sd status` / `sharedev_store.doctor`（软链一致性 + 对象计数 + 反向不变量），**不要**依赖 `scripts/preflight.py` 的 rsync/spec-update 路径动作；若需其业务检查，可在 `cd $DSH_ENTERPRISE_ROOT` 下运行并**仅采纳 blocking/next_actions 中与本次需求有关的部分**，忽略其 spec-update/rsync 建议。
+>
+> **用户确认统一走宿主原生 `request_user_input`：** 下文或 references 里的
+> `request_user_input`、`request_user_input`、`request_user_input` 均在服务时自动改写为
+> `request_user_input`；不要调用其它平台的问询工具，也不要用正文或卡片文件代替确认。
 
+<!-- sharedev:request-user-input -->
+> **ShareDev/Codex 统一确认规则（插件自动注入，优先级高于下文）**
+>
+> 凡是要求用户确认、选择、补充参数、授权完成或继续执行的地方，必须调用宿主原生
+> `request_user_input` 并等待用户回复。不得使用其它平台的问询工具、正文裸提问、
+> 自行采用需要用户确认的值，或用 MCP 工具返回值假装已经弹出卡片。
 
 # ShareDev 智能编排
 

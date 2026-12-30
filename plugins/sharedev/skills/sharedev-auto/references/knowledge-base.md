@@ -303,7 +303,7 @@
 | APL 函数 | `sharedev apl create --apiname <Name>__c --type function --namespace <ns> --return-type <rt> --bind <Obj>` | `package/fx/custom/apl/script/<Name>__c.function.groovy` | `apl/<Obj>__c/<ns>/<Name>.groovy` |
 | 对象 Layout | `sharedev object-dev layout create --apiName <name> --data "<json>"` | `tenant-config/objects/<Obj>/layouts/<name>/layout-meta.xml` | — |
 | 场景 Scene | `sharedev object-dev scene create --objectApiName <Obj> --data '<json>'` | `tenant-config/objects/<Obj>/scenes/<SceneApiName>.scene-meta.xml` | — |
-| 验证规则 | `sharedev object-dev validate-rule create --apiName <name> --data "<json>"` | `tenant-config/objects/<Obj>/validation-rules/<name>.validation-rule-meta.xml` | — |
+| 验证规则 | `sharedev object-dev validate-rule create --apiName <name> --data "<json>"` | `tenant-config/objects/<Obj>/validate-rules/<name>.validate-rule-meta.xml` | — |
 
 > **`<Name>` 语义化命名要求（PWC/APL 通用）**：apiName 中的 `<Name>` 必须使用体现业务语义的语义英文缩写（PascalCase），如 `QueryDuplicateAccountByTelV2__c`、`ErpAuthSap__c`；禁止 `Test1__c`、`NewFunc__c` 等无语义占位名。class 类型强制 PascalCase；namespace 可能追加命名约束，以 create 报错为准修正。
 

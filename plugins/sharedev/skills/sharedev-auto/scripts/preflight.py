@@ -34,6 +34,26 @@ REQUIRED_DIRS = [
 SPEC_DIRS = {".trae", ".claude", ".codex", ".qoder", ".cursor", ".workbuddy", ".dsh", ".agents"}
 
 
+def version_key(v):
+    """把 x.y.z-rc.N 拆成可比较的元组；无法解析返回 None。"""
+    if not v:
+        return None
+    m = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:-([A-Za-z]+)\.?(\d+))?", v.strip())
+    if not m:
+        return None
+    major, minor, patch, pre, pre_num = m.groups()
+    # 有预发布标识视为低于同版本正式版
+    return (int(major), int(minor), int(patch), 0 if pre else 1, int(pre_num or 0), pre or "")
+
+
+def is_behind(local, latest):
+    """本地是否落后于 npm 最新版；任一无法解析则返回 None（不判定）。"""
+    lk, nk = version_key(local), version_key(latest)
+    if lk is None or nk is None:
+        return None
+    return lk < nk
+
+
 def run(cmd, cwd):
     """执行命令并返回 (returncode, stdout+stderr)。"""
     try:
@@ -137,33 +157,38 @@ def main():
     if enterprise_root != ws and not enterprise_root.is_dir():
         report["blocking"].append(f"<enterpriseRoot> 不存在: {enterprise_root}")
 
-    # 2. CLI 可用性 + 是否落后于 npm 上发布的最新版
-    #
-    # Why two separate checks: `sharedev spec version` compares the SPEC TEMPLATE
-    # (the kit's skill/spec bundle, e.g. 1.0.0-rc.112) — a different artifact from the
-    # CLI package itself (0.0.5-rc.15). A stale CLI can run an up-to-date spec and vice
-    # versa, so one number cannot answer "should I upgrade the CLI".
-    code, out = run("sharedev -v", enterprise_root if enterprise_root.is_dir() else ws)
+    # 2. CLI 可用性 + 版本对比（本地 sharedev -v vs npm 最新版）
+    cwd_cli = enterprise_root if enterprise_root.is_dir() else ws
+    code, out = run("sharedev -v", cwd_cli)
     cli_ok = code == 0 and re.search(r"\d+\.\d+", out)
-    cli_version = (re.search(r"\d+\.\d+\.\d+[0-9A-Za-z.+-]*", out) or [None])[0] if cli_ok else None
-    report["cli"] = {"available": bool(cli_ok), "version": cli_version,
-                     "raw": out.strip().splitlines()[0] if out.strip() else None}
+    local_ver = (re.search(r"\d+\.\d+\.[\w.\-]+", out) or re.search(r"\d+\.\d+", out))
+    local_ver = local_ver.group(0) if local_ver else None
+    report["cli"] = {
+        "available": bool(cli_ok),
+        "version": out.strip().splitlines()[0] if out.strip() else None,
+        "local": local_ver,
+        "latest": None,
+        "behind": False,
+    }
     if not cli_ok:
         report["blocking"].append("sharedev CLI 不可用")
         report["next_actions"].append("npm install -g @share-crm/sharedev-cli@latest")
     else:
-        # Registry lookup is advisory: a blocked or slow registry must not fail the gate.
-        c3, o3 = run("npm view @share-crm/sharedev-cli version", enterprise_root if enterprise_root.is_dir() else ws)
-        latest = (re.search(r"\d+\.\d+\.\d+[0-9A-Za-z.+-]*", o3) or [None])[0] if c3 == 0 else None
-        behind = bool(latest and cli_version and latest != cli_version)
-        report["cli"]["latest"] = latest
-        report["cli"]["behind"] = behind
-        if c3 != 0:
-            report["cli"]["lookup_error"] = (o3 or "").strip().splitlines()[-1][:200] if o3.strip() else "npm view 失败"
-        if behind:
-            report["next_actions"].append(
-                f"CLI 有新版本（本机 {cli_version} → npm {latest}）："
-                "升级是系统级变更，确认后执行 npm install -g @share-crm/sharedev-cli@latest")
+        # 只在 CLI 可用时探测 npm（离线/未装 npm 时降级为 unknown，不阻断）
+        ncode, nout = run("npm view @share-crm/sharedev-cli version", cwd_cli)
+        m = re.search(r"\d+\.\d+\.[\w.\-]+", nout) if ncode == 0 else None
+        latest_ver = m.group(0) if m else None
+        report["cli"]["latest"] = latest_ver
+        if latest_ver and local_ver:
+            behind = is_behind(local_ver, latest_ver)
+            report["cli"]["behind"] = bool(behind)
+            if behind:
+                report["next_actions"].append(
+                    f"sharedev CLI 落后（本地 {local_ver} < npm {latest_ver}）："
+                    "npm install -g @share-crm/sharedev-cli@latest，然后执行 Post-Update 资源刷新"
+                )
+        elif latest_ver is None:
+            report["cli"]["latest_check"] = "unavailable（npm view 失败，跳过版本对比）"
 
     # 3. 执行人标记
     hits = []
@@ -264,9 +289,16 @@ def main():
 
 
 def emit(report):
+    cli = report.get("cli", {})
+    if cli.get("available"):
+        cli_txt = "OK " + str(cli.get("local") or "-")
+        if cli.get("latest"):
+            cli_txt += f" → npm {cli['latest']}" + (" (落后)" if cli.get("behind") else " (最新)")
+    else:
+        cli_txt = "FAIL"
     print(json.dumps(report, ensure_ascii=False, indent=2))
     print("\n--- 摘要 ---")
-    print(f"CLI: {'OK' if report.get('cli', {}).get('available') else 'FAIL'}  "
+    print(f"CLI: {cli_txt}  "
           f"auth: {report.get('auth', {}).get('state', '-')}  "
           f"spec: {report.get('spec_version', {}).get('local', '-')}"
           f"{' (落后)' if report.get('spec_version', {}).get('behind') else ''}")

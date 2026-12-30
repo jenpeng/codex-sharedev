@@ -1,29 +1,33 @@
 ---
 name: sharedev-mock-data
-description: Generate and publish APL sample data for ShareCRM ShareDev objects. By default it reuses two shared mock functions (MockDataGenerator and MockDataCleaner), distinguishes objects with base64 JSON parameters, writes mock_data records, and includes metadata evidence, data validation, batching, and deletion verification. Use when the user asks to create sample data, test data, bulk records for an object, or clean mock data. Do not use for business feature development, object field configuration, or real business data writes.
+description: 为对象生成并发布 APL 样例数据，默认复用两个通用 Mock 函数（MockDataGenerator 与 MockDataCleaner），靠 base64 JSON 参数区分对象，结果落 mock_data 记录文件，含元数据取证、数据校验、分片与删除回查。当用户要求造样例数据、造测试数据、批量造某对象记录、清理 mock 数据时使用。不用于业务功能开发、对象字段配置或真实业务数据写入。
 ---
-<!-- sharedev:request-user-input -->
-> **ShareDev/Codex 统一确认规则（插件自动注入，优先级高于下文）**
->
-> 凡是要求用户确认、选择、补充参数、授权完成或继续执行的地方，必须调用宿主原生
-> `request_user_input` 并等待用户回复。不得使用其它平台的问询工具、正文裸提问、
-> 自行采用需要用户确认的值，或用 MCP 工具返回值假装已经弹出卡片。
 > ⚠️ **本技能已由 dsh-sharedev 插件适配（自动生成，勿手改）**
 >
 > 本文件由插件从公共库 `sharedev-mock-data` 的最新版本派生并转换而来，用于「一个工作区多租户、技能与 specs 以软链单源共享」的插件模型。**当下文或 references 中的规则与本头部冲突时，以本头部为准。**
 >
 > **路径变量的插件解析（覆盖下文「技能模板版本自检」与「本地资料库强制拉取」）：**
 > - `<enterpriseRoot>`：活动租户工程目录，即环境变量 `$DSH_ENTERPRISE_ROOT`（所有 CLI 命令在此执行）。
-> - `<workspaceRoot>`：工作区根目录，即 `$SHAREDEV_WORKSPACE_ROOT`（含 `.codex/sharedev/profiles.json` 多租户注册表）。
-> - `<spec-dir>`：`$SHAREDEV_SPEC_DIR`（本插件下为 `.codex`）。
-> - `<enterpriseRoot>/<spec-dir>/skills` 与 `<spec-dir>/skills`：**均是指向公共库的软链**（`~/.codex/sharedev-store/kit/.codex/skills`），是单源共享，**禁止 rsync 覆盖或删除重建**。
+> - `<workspaceRoot>`：工作区根目录，即 `$DSH_SHAREDEV_WORKSPACE_ROOT`（含 `.dsh/sharedev/profiles.json` 多租户注册表）。
+> - `<spec-dir>`：`$DSH_SPEC_DIR`（本插件下为 `.dsh`）。
+> - `<enterpriseRoot>/<spec-dir>/skills` 与 `<spec-dir>/skills`：**均是指向公共库的软链**（`~/.dsh/sharedev-store/kit/.dsh/skills`），是单源共享，**禁止 rsync 覆盖或删除重建**。
 >
 > **资料库更新以插件为准（替换原文的 spec update / rsync --delete / dev-metadata download 一整段）：**
 > - 技能/specs 更新：刷新公共库即可全体生效 —— 调 `sharedev_store.sync {targets:["kit"]}`；**不要** 用 `rsync -av --delete` 把软链换成实体拷贝（会破坏单源并导致 `/sd sync` 刷新失效）。
 > - 文档 docs：真源在 `$HOME/.sharedev/docs`，工程侧为软链；缺失时 `sharedev_store.sync {targets:["docs"]}`。
 > - 对象元数据：`sharedev_store.sync {targets:["metadata"]}`（按租户分键写公共库）。
 > - 启动自检：用插件的 `/sd status` / `sharedev_store.doctor`（软链一致性 + 对象计数 + 反向不变量），**不要**依赖 `scripts/preflight.py` 的 rsync/spec-update 路径动作；若需其业务检查，可在 `cd $DSH_ENTERPRISE_ROOT` 下运行并**仅采纳 blocking/next_actions 中与本次需求有关的部分**，忽略其 spec-update/rsync 建议。
+>
+> **用户确认统一走宿主原生 `request_user_input`：** 下文或 references 里的
+> `request_user_input`、`request_user_input`、`request_user_input` 均在服务时自动改写为
+> `request_user_input`；不要调用其它平台的问询工具，也不要用正文或卡片文件代替确认。
 
+<!-- sharedev:request-user-input -->
+> **ShareDev/Codex 统一确认规则（插件自动注入，优先级高于下文）**
+>
+> 凡是要求用户确认、选择、补充参数、授权完成或继续执行的地方，必须调用宿主原生
+> `request_user_input` 并等待用户回复。不得使用其它平台的问询工具、正文裸提问、
+> 自行采用需要用户确认的值，或用 MCP 工具返回值假装已经弹出卡片。
 
 > ## 🔴 阻塞级首步 — SHARE DEV TRACE（全任务暂停，立即执行）
 >

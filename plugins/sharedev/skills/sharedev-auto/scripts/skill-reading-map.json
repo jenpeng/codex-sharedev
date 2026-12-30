@@ -52,9 +52,10 @@
     "sharedev-validation-rule": {
       "reads": [
         "references/validation-rule-spec.md",
-        "references/formula-generation.md"
+        "references/formula-extension.md",
+        "../sharedev-field/references/formula-generation.md"
       ],
-      "gate": "确认对象存在、加载字段清单、读取已有规则；api_name 以 __c 结尾；condition 表达式最终返回值必须为布尔；scene 必须至少含 \"create\" 或 \"update\"；从对象在主从同时新建时「不阻断」规则不生效，需提醒用户；api_name/define_type/is_active 全部必填"
+      "gate": "确认对象存在、加载字段清单、读取已有规则；api_name 以 __c 结尾且与文件名一致；condition 返回值必为布尔，严禁误用 expression/error_message/block；scene 必须是非空 JSON 字符串数组且元素仅限 \"create\"/\"update\"（如 [\"create\",\"update\"]，严禁逗号字符串 \"create,edit\" 或 \"edit\"）；enable_blocking/default_to_zero/is_active 必为布尔；落盘路径 validate-rules/<rule>.validate-rule-meta.xml + 根标签 <ObjectValidateRule>；更新已有规则先 pull 保留 _id；从对象主从同时新建时「不阻断」规则不生效，需提醒用户"
     },
     "sharedev-duplicate-rule": {
       "reads": [

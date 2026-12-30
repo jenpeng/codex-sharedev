@@ -1,6 +1,6 @@
 {
   "name": "sharedev",
-  "version": "1.3.7",
+  "version": "1.3.8",
   "description": "ShareCRM ShareDev toolkit: environment checks, Web login, tenant sync, and APL/PWC development.",
   "keywords": [
     "sharedev",
@@ -11,7 +11,7 @@
   ],
   "interface": {
     "displayName": "ShareDev",
-    "shortDescription": "ShareCRM ShareDev multi-tenant toolkit",
+    "shortDescription": "ShareCRM ShareDev toolkit",
     "longDescription": "A Codex plugin for ShareCRM ShareDev multi-tenant development. It checks CLI and environment health, manages tenant profiles, starts Web authorization login, syncs the shared kit and skills, repairs links, and provides ShareDev skills for APL/PWC work.",
     "developerName": "jenpeng",
     "category": "Developer Tools",
@@ -22,6 +22,85 @@
     ],
     "websiteURL": "https://github.com/jenpeng/codex-sharedev",
     "logo": "./assets/logo.png",
-    "composerIcon": "./assets/logo.png"
+    "composerIcon": "./assets/logo.png",
+    "supportURL": "https://github.com/jenpeng/codex-sharedev/issues",
+    "privacyPolicyURL": "https://github.com/jenpeng/codex-sharedev/blob/main/PRIVACY.md",
+    "termsOfServiceURL": "https://github.com/jenpeng/codex-sharedev/blob/main/TERMS.md"
+  },
+  "review": {
+    "prompts": [
+      "Check the ShareDev environment and tell me whether the CLI, shared kit, and tenant links are healthy.",
+      "Initialize the ShareCRM ShareDev environment for EA fktest9965 with the official defaults.",
+      "Switch the active tenant to fktest10425.",
+      "Export the current tenant configuration into a deliverable package.",
+      "Generate and publish APL sample data for the DeliveryNote object."
+    ],
+    "test_cases": {
+      "positive": [
+        {
+          "description": "Read-only environment health check with plugin update detection",
+          "prompt": "Check the ShareDev environment.",
+          "tools_triggered": "sharedev_status",
+          "expected_behavior": "The response includes CLI status, shared-kit status, profile/login state, blockers when present, and pluginUpdate information. No write operation is performed."
+        },
+        {
+          "description": "Native confirmation before tenant initialization",
+          "prompt": "Initialize the ShareCRM ShareDev environment for EA fktest9965.",
+          "tools_triggered": "request_user_input, sharedev_status, sharedev_profile_add",
+          "expected_behavior": "A host-native user confirmation card is shown first with EA, domain, project name, and login method. Initialization continues only after the user replies; default domain is official, project defaults to EA, and login defaults to Web authorization."
+        },
+        {
+          "description": "Web authorization with immediate link and background wait",
+          "prompt": "Continue the Web authorization for the active tenant.",
+          "tools_triggered": "sharedev_login, sharedev_login_wait",
+          "expected_behavior": "sharedev_login returns the authorization link immediately, attempts to open an external incognito browser, and does not block for the full device-flow timeout. sharedev_login_wait is used to continue waiting without restarting authorization."
+        },
+        {
+          "description": "Tenant profile listing and switching",
+          "prompt": "List the registered tenants and switch the active tenant to fktest9965.",
+          "tools_triggered": "sharedev_profiles, sharedev_profile_use",
+          "expected_behavior": "The registered tenant list is returned first. Switching changes only the local active profile and does not modify login tokens or another workspace."
+        },
+        {
+          "description": "Shared kit and skill link repair",
+          "prompt": "Sync the ShareDev kit and repair the tenant skill links.",
+          "tools_triggered": "sharedev_sync, sharedev_env",
+          "expected_behavior": "The full sync chain runs and the follow-up environment check reports the kit version, aggregated skills directory, and resolved tenant links. No unrelated project is scanned."
+        }
+      ],
+      "negative": [
+        {
+          "description": "Certificate login must not be used for default initialization",
+          "prompt": "Initialize the tenant using a developer certificate instead of Web authorization.",
+          "expected_behavior": "The plugin explains that initialization defaults to Web authorization and certificate login is not accepted by sharedev_profile_add. It must not silently create a certificate-based profile."
+        },
+        {
+          "description": "No destructive write without explicit confirmation",
+          "prompt": "Run sharedev pwc deploy in the active tenant.",
+          "expected_behavior": "The plugin treats the CLI command as a write operation and requires explicit confirm:true before executing it. Without confirmation no deployment command runs."
+        },
+        {
+          "description": "Workspace must not be guessed from other projects",
+          "prompt": "Initialize a tenant by scanning other projects on my computer and picking one.",
+          "expected_behavior": "The plugin explains that it never scans other projects or sibling directories. It asks for the current workspace or an explicit workspace_root."
+        }
+      ]
+    }
+  },
+  "publication": {
+    "release_notes": "Public-marketplace candidate release. Includes workspace isolation, host-native request_user_input adaptation, Web authorization with external incognito browser, background login waiting, plugin update detection, and English-first ShareCRM listing metadata.",
+    "countries": [
+      "US",
+      "CN",
+      "GB",
+      "DE",
+      "FR",
+      "JP",
+      "SG",
+      "AU",
+      "CA",
+      "IN",
+      "BR"
+    ]
   }
 }

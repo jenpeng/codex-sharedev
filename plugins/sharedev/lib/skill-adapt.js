@@ -26,7 +26,7 @@
  * @module dsh-sharedev/skill-adapt
  */
 
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { createDirLink } from './fslink.js'
 
@@ -349,6 +349,84 @@ export function refreshAllAdaptedSkills({ kitSkillsDir, assetRoot }) {
   }
   const failed = results.filter((r) => !r.ok && !r.skipped).map((r) => r.name)
   return { ok: failed.length === 0, results, failed }
+}
+
+/**
+ * True when a symlink's target resolves into a plugin bundle cache (an installed version).
+ * An aggregate link pointing there is a stale pin: when Codex installs a newer plugin
+ * version, the old cache directory disappears but the link text keeps naming it.
+ */
+function pointsIntoPluginCache(link) {
+  let raw
+  try { raw = readlinkSync(link) } catch { return false }
+  return /[\\/]\.codex[\\/]plugins[\\/]cache[\\/]/.test(raw)
+}
+
+/**
+ * Repair aggregate entries pinned to an old plugin cache version. Codex installs each
+ * version into its own cache directory, while the shared store aggregate survives across
+ * upgrades — so a one-time `buildAdaptedSkillsAggregate` leaves the five owned skills
+ * pointing at whichever version happened to run the first sync (e.g. 1.3.3), even after
+ * 1.3.7 is active. Repoint every such entry to this bundle's own `assetRoot/<name>`,
+ * normalize its markdown for the host, and re-derive adapted skills from the current kit.
+ *
+ * @param {{aggregateDir: string, kitSkillsDir: string, assetRoot: string}} o
+ * @returns {{ok: boolean, repointed: string[], refreshed: string[], error?: string}}
+ */
+export function repairStalePluginSkillLinks({ aggregateDir, kitSkillsDir, assetRoot }) {
+  const repointed = []
+  const failed = []
+  if (!assetRoot || !existsSync(aggregateDir)) return { ok: true, repointed, refreshed: [] }
+  let names = []
+  try { names = readdirSync(aggregateDir) } catch (error) {
+    return { ok: false, repointed, refreshed: [], error: String(error?.message || error) }
+  }
+  for (const name of names) {
+    const link = path.join(aggregateDir, name)
+    let target
+    try { target = path.join(assetRoot, name); if (!existsSync(target)) continue } catch { continue }
+    let stale = false
+    try {
+      if (!lstatSync(link).isSymbolicLink()) continue
+      stale = pointsIntoPluginCache(link) && path.resolve(readlinkSync(link)) !== path.resolve(target)
+    } catch { continue }
+    if (!stale) continue
+    try {
+      unlinkSync(link)
+      const made = createDirLink(target, link)
+      if (!made.ok) throw new Error(made.error)
+      normalizeSkillTree(target)
+      repointed.push(name)
+    } catch (error) {
+      failed.push(`${name}: ${String(error?.message || error)}`)
+    }
+  }
+  const refresh = refreshAllAdaptedSkills({ kitSkillsDir, assetRoot })
+  const refreshed = refresh.results.filter((r) => r.ok).map((r) => r.name)
+  for (const name of refreshed) {
+    const link = path.join(aggregateDir, name)
+    const target = path.join(assetRoot, name)
+    try {
+      if (lstatSync(link).isSymbolicLink() && path.resolve(readlinkSync(link)) === path.resolve(target)) continue
+    } catch { /* absent */ }
+    try {
+      if (lstatSync(link).isSymbolicLink()) unlinkSync(link)
+      else if (existsSync(link)) rmSync(link, { recursive: true, force: true })
+      const made = createDirLink(target, link)
+      if (!made.ok) throw new Error(made.error)
+      normalizeSkillTree(target)
+      if (!repointed.includes(name)) repointed.push(name)
+    } catch (error) {
+      failed.push(`${name}: ${String(error?.message || error)}`)
+    }
+  }
+  // Validate the aggregate can actually be entered (dangling links make existsSync false).
+  let valid = true
+  try { realpathSync(aggregateDir) } catch { valid = false }
+  if (failed.length || !valid) {
+    return { ok: false, repointed, refreshed, error: `${failed.join('; ') || '聚合目录仍不可达'}` }
+  }
+  return { ok: true, repointed, refreshed }
 }
 
 /**
